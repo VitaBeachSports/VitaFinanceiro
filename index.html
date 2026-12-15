@@ -348,6 +348,7 @@
     <div class="nav-item" data-page="historico"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>Fechamentos Mensais</div>
     <div class="nav-section" id="nav-analises-section">Análises</div>
     <div class="nav-item" data-page="analises" id="nav-analises"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Análises & DRE</div>
+    <div class="nav-item" data-page="bar-loja" id="nav-bar-loja"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg> Bar e Loja</div>
     <div class="nav-item" data-page="comparativo" id="nav-comparativo"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="3" width="6" height="18"/><rect x="9" y="8" width="6" height="13"/><rect x="16" y="5" width="6" height="16"/></svg>Comparativo</div>
     <div class="nav-item" data-page="previsao" id="nav-previsao"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 20h20M5 20V10l7-7 7 7v10"/></svg>Previsão</div>
     <div class="nav-item" data-page="historico-caixa" id="nav-historico-caixa"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Histórico de Caixa</div>
@@ -378,7 +379,7 @@
     </div>
     <div class="topbar-right">
       <span id="autosave-badge">✓ Salvo</span>
-      <span style="font-size:9px;color:var(--text-dim);" title="Versão do código carregado">v20260917-2100</span>
+      <span style="font-size:9px;color:var(--text-dim);" title="Versão do código carregado">v20261215-1500</span>
       <span id="sb-status" title="Status Supabase" style="font-size:11px;padding:3px 8px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);color:var(--text-muted);">⬤ —</span>
       <button class="btn btn-ghost btn-sm" onclick="abrirSearch()" title="Busca rápida (Ctrl+K)">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -754,6 +755,25 @@
       </div>
     </div>
 
+    <!-- BAR E LOJA -->
+    <div class="page" id="page-bar-loja">
+      <div class="flex-between mb-4" style="flex-wrap:wrap;gap:10px;">
+        <div class="flex-gap" style="flex-wrap:wrap;">
+          <select class="form-select" id="bl-mes-sel" style="width:220px;" onchange="renderBarLoja()"></select>
+          <div class="chip-tabs" id="bl-visao" style="margin-bottom:0;">
+            <div class="chip active" data-visao="ambos" onclick="setVisaoBarLoja('ambos')">Bar + Loja</div>
+            <div class="chip" data-visao="bar" onclick="setVisaoBarLoja('bar')">Só Bar</div>
+            <div class="chip" data-visao="loja" onclick="setVisaoBarLoja('loja')">Só Loja</div>
+          </div>
+        </div>
+        <div class="flex-gap gap-2">
+          <button class="btn btn-ghost btn-sm" onclick="abrirModalSepararBarLoja()">Separar lançamentos</button>
+          <button class="btn btn-success btn-sm" id="bl-btn-excel" onclick="exportarBarLojaExcel()">📊 Exportar Excel</button>
+        </div>
+      </div>
+      <div id="bl-content"></div>
+    </div>
+
     <!-- SEGURANÇA / 2FA -->
     <div class="page" id="page-usuarios-permissoes">
       <div class="card mb-4" style="max-width:600px;">
@@ -1034,6 +1054,8 @@
         <option value="">— Selecione —</option>
         <option value="bar">Bar</option>
         <option value="loja">Loja</option>
+        <option value="comum">Comum aos dois</option>
+        <option value="fora">Fora da análise Bar e Loja</option>
       </select>
     </div>
     <div class="modal-footer">
@@ -1117,7 +1139,7 @@
       📊 <strong style="color:var(--text)">Link Operacional</strong> — Dashboard, Fluxo de Caixa, Cobertura, Saldos, Contas a Pagar/Receber. Ideal para acompanhamento diário da diretoria.
     </div>
     <div id="share-desc-analises" style="display:none;font-size:12px;color:var(--text-muted);margin-bottom:14px;background:var(--surface2);padding:10px 14px;border-radius:var(--radius-sm);">
-      📈 <strong style="color:var(--text)">Link Análises</strong> — Fechamentos Mensais, DRE, Balancete, Comparativo, Previsão, Histórico de Caixa, Realizados. Ideal para reuniões de resultados.
+      📈 <strong style="color:var(--text)">Link Análises</strong> — Fechamentos Mensais, DRE, Balancete, Bar e Loja, Comparativo, Previsão, Histórico de Caixa, Realizados. Ideal para reuniões de resultados.
     </div>
 
     <div class="form-row" style="margin-bottom:14px;">
@@ -1228,6 +1250,7 @@ const PAGINAS_PERMISSAO = [
   {key:'historico', label:'Fechamentos Mensais'},
   {key:'realizados', label:'Realizados'},
   {key:'analises', label:'Análises & DRE'},
+  {key:'bar-loja', label:'Bar e Loja'},
   {key:'comparativo', label:'Comparativo'},
   {key:'previsao', label:'Previsão'},
   {key:'historico-caixa', label:'Histórico de Caixa'},
@@ -1326,6 +1349,8 @@ async function carregarPermissoes(email) {
     const mapa = {};
     PAGINAS_PERMISSAO.forEach(p=>{ mapa[p.key] = {ver:true, editar:true}; }); // padrão liberado até ser configurado
     linhas.forEach(l=>{ mapa[l.pagina] = {ver: !!l.pode_ver, editar: !!l.pode_editar}; });
+    // Página nova: até ser configurada, segue a permissão de Análises & DRE
+    if(!linhas.some(l=>l.pagina==='bar-loja')) mapa['bar-loja'] = {...mapa['analises']};
     return mapa;
   } catch(e) {
     console.error('[permissoes] erro ao carregar:', e);
@@ -2108,18 +2133,18 @@ function applyViewMode(tipo) {
     `;
     document.head.appendChild(analStyle);
     // Mostra análises
-    ['nav-analises-section','nav-analises','nav-comparativo','nav-previsao','nav-historico-caixa','nav-realizados'].forEach(id=>{
+    ['nav-analises-section','nav-analises','nav-bar-loja','nav-comparativo','nav-previsao','nav-historico-caixa','nav-realizados'].forEach(id=>{
       const el=document.getElementById(id); if(el) el.style.display='';
     });
     setTimeout(()=>goToPage('analises'), 400);
   } else {
     // Operacional: esconde análises
-    ['nav-analises-section','nav-analises','nav-comparativo','nav-previsao','nav-historico-caixa','nav-realizados'].forEach(id=>{
+    ['nav-analises-section','nav-analises','nav-bar-loja','nav-comparativo','nav-previsao','nav-historico-caixa','nav-realizados'].forEach(id=>{
       const el=document.getElementById(id); if(el) el.style.display='none';
     });
     const opStyle = document.createElement('style');
     opStyle.textContent = `
-      [data-page="analises"],[data-page="comparativo"],[data-page="previsao"],
+      [data-page="analises"],[data-page="bar-loja"],[data-page="comparativo"],[data-page="previsao"],
       [data-page="historico-caixa"],[data-page="realizados"] { display: none !important; }
     `;
     document.head.appendChild(opStyle);
@@ -2159,7 +2184,7 @@ function saveFechamentos() {
 // ════════════════════════════════════════
 // NAVIGATION
 // ════════════════════════════════════════
-const PAGE_TITLES = {dashboard:'Dashboard',fluxo:'Fluxo de Caixa',cobertura:'Cobertura de Obrigações',saldos:'Saldos Bancários',pagar:'Contas a Pagar',receber:'Contas a Receber',historico:'Fechamentos Mensais',configuracoes:'Configurações',analises:'Análises & DRE',realizados:'Realizados','historico-caixa':'Histórico de Caixa',seguranca:'Segurança / 2FA','usuarios-permissoes':'Usuários e Permissões',comparativo:'Comparativo',previsao:'Previsão'};
+const PAGE_TITLES = {dashboard:'Dashboard',fluxo:'Fluxo de Caixa',cobertura:'Cobertura de Obrigações',saldos:'Saldos Bancários',pagar:'Contas a Pagar',receber:'Contas a Receber',historico:'Fechamentos Mensais',configuracoes:'Configurações',analises:'Análises & DRE','bar-loja':'Bar e Loja',realizados:'Realizados','historico-caixa':'Histórico de Caixa',seguranca:'Segurança / 2FA','usuarios-permissoes':'Usuários e Permissões',comparativo:'Comparativo',previsao:'Previsão'};
 
 function setupNavigation() {
   document.querySelectorAll('.nav-item[data-page]').forEach(item => {
@@ -2197,6 +2222,7 @@ function renderPage(p) {
   else if(p==='configuracoes') renderConfiguracoes();
   else if(p==='realizados') renderRealizados();
   else if(p==='analises') renderAnalisesPage();
+  else if(p==='bar-loja') renderBarLojaPage();
   else if(p==='historico-caixa') renderHistoricoCaixaPage();
   else if(p==='seguranca') renderSegurancaPage();
   else if(p==='comparativo') renderComparativoPage();
@@ -5006,7 +5032,7 @@ function confirmarRealizados() {
   }
 
   realizadoRows.forEach(r=>{
-    STATE.realizados.push({id:uid(), tipo:r.tipo, empresa:r.empresa, desc:r.desc, data:r.data, valor:r.valor, categoria:r.categoria});
+    STATE.realizados.push({id:uid(), tipo:r.tipo, empresa:r.empresa, desc:r.desc, data:r.data, valor:r.valor, categoria:r.categoria, subcat: r.empresa==='Comércio'?(r.subcat||null):null});
   });
   saveToStorage();
   fecharModal('modal-import-realizado');
@@ -5054,7 +5080,7 @@ function renderRealizados() {
       <td><span class="badge badge-${EMP_CLASS[r.empresa]||'nc'}">${r.empresa}</span></td>
       <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${r.desc}">${r.desc}</td>
       <td style="font-size:11px;color:var(--text-muted);">${catLabel}</td>
-      <td>${r.subcat?`<span class="badge" style="background:${r.subcat==='bar'?'rgba(151,71,6,0.2)':'rgba(29,111,165,0.2)'};color:${r.subcat==='bar'?'#d4620a':'var(--loc)'}">${r.subcat==='bar'?'Bar':'Loja'}</span>`:'—'}</td>
+      <td>${r.subcat?`<span class="badge" style="background:${r.subcat==='bar'?'rgba(151,71,6,0.2)':'rgba(29,111,165,0.2)'};color:${r.subcat==='bar'?'#d4620a':'var(--loc)'}">${{bar:'Bar',loja:'Loja',comum:'Comum',fora:'Fora'}[r.subcat]||r.subcat}</span>`:'—'}</td>
       <td>${formatDate(r.data)}</td>
       <td class="mono ${r.tipo==='pago'?'text-red':'text-green'}">${brl(r.valor)}</td>
       <td><button class="btn btn-danger btn-sm" onclick="excluirRealizado('${r.id}')">×</button></td>
@@ -5075,7 +5101,7 @@ function abrirModalEditarRealizado(id) {
   if(catSel) catSel.value = item.categoria || '';
   atualizarSubcat();
   const subcatSel = document.getElementById('rm-subcat');
-  if(subcatSel && item.subcat) subcatSel.value = item.subcat;
+  if(subcatSel) subcatSel.value = item.subcat || '';
 
   // Switch modal to edit mode
   document.querySelector('#modal-realizado-manual .modal-title').textContent = 'Editar Lançamento';
@@ -5097,8 +5123,10 @@ function salvarEdicaoRealizado(id) {
   const subcat = document.getElementById('rm-subcat')?.value;
   if(!desc||!data||isNaN(valor)||valor<=0){ toast('Preencha todos os campos.','warning'); return; }
   if(!cat){ toast('Selecione uma categoria.','warning'); return; }
+  // Lançamento de outra empresa pode ter sido puxado para a análise Bar e Loja: preserva a marcação
+  const subcatOutra = (item.empresa!=='Comércio' && emp!=='Comércio') ? (item.subcat||null) : null;
   item.tipo = tipo; item.empresa = emp; item.desc = desc; item.data = data; item.valor = valor;
-  item.categoria = cat; item.subcat = emp==='Comércio' ? subcat : null;
+  item.categoria = cat; item.subcat = emp==='Comércio' ? (subcat||null) : subcatOutra;
   saveToStorage();
   fecharModal('modal-realizado-manual');
   // Reset modal back to "new" mode for next use
@@ -5207,7 +5235,9 @@ function abrirModalRealizadoManual() {
   document.getElementById('rm-desc').value='';
   document.getElementById('rm-data').value=dateToISO(new Date());
   document.getElementById('rm-valor').value='';
+  document.getElementById('rm-subcat').value='';
   atualizarCatOptions('recebido');
+  atualizarSubcat();
   document.getElementById('modal-realizado-manual').style.display='flex';
 }
 
@@ -5352,10 +5382,15 @@ function renderAnalises() {
   // Financeiras
   const totalFin = ['acrescimos_pagos','desc_concedidos','emprestimos','juros_pagos','taxas_marketplace','taxas_lp_alpha','taxas_lp_grac','taxas_lp_vita','taxas_pagas'].reduce((t,id)=>t+(despByCat[id]||0),0);
   const totalInv = ['inv_banheiros','inv_bar','inv_bolinhas','inv_cobertura','inv_equip','inv_funcional','inv_moveis','inv_quadras'].reduce((t,id)=>t+(despByCat[id]||0),0);
-  const resultFinal = resultOp - totalFin - totalInv + (recByCat['outras_rec']||0);
+  // Outras despesas = tudo que não entrou nas linhas acima (inclui categoria não reconhecida).
+  // Outras receitas já estão na receita bruta: não somar de novo aqui.
+  const totalOutras = Math.round((despTotal - totalDeduc - totalCMV - totalOp - totalFin - totalInv)*100)/100;
+  const resultFinal = resultOp - totalFin - totalInv - totalOutras;
 
   // Grupos de despesa operacional para DRE
   const gruposOp = ['Custo dos Serviços Prestados','Despesas Torneios/Eventos','Despesas Administrativas','Despesas com Pessoal','Despesas Comerciais','Marketing','Pró-Labore e Retiradas','Despesas Método Vita','Despesas Formação Vita'];
+  // Grupos criados em Configurações também aparecem
+  CATS_DESPESA.forEach(c=>{ if(!gruposOp.includes(c.grupo)) gruposOp.push(c.grupo); });
   const dreDesp = gruposOp.map(g=>({ label:g, cats: CATS_DESPESA.filter(c=>c.grupo===g && !excludeFromOp.includes(c.id)) })).filter(g=>g.cats.length>0);
 
   // ── BALANCETE ─────────────────────────────────────────────
@@ -5419,9 +5454,9 @@ function renderAnalises() {
           ${dreDesp.map(g=>dreGrupo(g.label,g.cats,despByCat,true,recTotal)).join('')}
           <tr style="border-top:1px solid var(--border);background:var(--surface2);"><td style="font-weight:600;">= RESULTADO OPERACIONAL</td><td class="mono ${resultOp>=0?'text-green':'text-red'}" style="text-align:right;font-weight:600;">${brl(resultOp)}</td><td class="${resultOp>=0?'text-green':'text-red'}" style="text-align:right;">${recTotal>0?(resultOp/recTotal*100).toFixed(1):0}%</td></tr>
 
-          <tr style="background:var(--surface2);"><td colspan="3" style="font-weight:700;padding:10px 12px;letter-spacing:.05em;">OUTRAS RECEITAS E DESPESAS</td></tr>
-          ${(recByCat['outras_rec']||0)>0?`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(+) Outras Receitas</td><td class="mono text-green" style="text-align:right;font-size:12px;">${brl(recByCat['outras_rec']||0)}</td><td></td></tr>`:''}
-          ${(despByCat['investimentos']||0)>0?`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) Investimentos</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(despByCat['investimentos']||0)}</td><td></td></tr>`:''}
+          <tr style="background:var(--surface2);"><td colspan="3" style="font-weight:700;padding:10px 12px;letter-spacing:.05em;">OUTRAS DESPESAS</td></tr>
+          ${(totalInv!==0)?`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) Investimentos</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalInv)}</td><td></td></tr>`:''}
+          ${(totalOutras!==0)?`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) Outras Despesas</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalOutras)}</td><td></td></tr>`:''}
           ${(totalFin>0)?`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) Despesas Financeiras</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalFin)}</td><td></td></tr>`:''}
           <tr style="border-top:2px solid var(--border);background:var(--surface2);"><td style="font-weight:700;font-size:15px;">= RESULTADO LÍQUIDO DO PERÍODO</td><td class="mono ${resultFinal>=0?'text-green':'text-red'}" style="text-align:right;font-weight:700;font-size:15px;">${brl(resultFinal)}</td><td class="${resultFinal>=0?'text-green':'text-red'}" style="text-align:right;font-weight:600;">${recTotal>0?(resultFinal/recTotal*100).toFixed(1):0}%</td></tr>
         </tbody>
@@ -5623,6 +5658,604 @@ function exportarAnaliseExcel() {
   });
 
   XLSX.writeFile(wb,`VitaGroup_DRE_${key}.xlsx`);
+}
+
+// ════════════════════════════════════════
+// BAR E LOJA — DRE E BALANCETE
+// ════════════════════════════════════════
+// Como cada lançamento é distribuído:
+//  1. marcado como "fora"                       → não entra
+//  2. categoria já é do Bar ou da Loja          → vai para ela, de qualquer empresa
+//  3. separado manualmente (subcat)             → Bar, Loja ou Comum
+//  4. Vita Comércio sem separação               → Comum (pendente de separar)
+//  5. demais empresas                           → não entra
+const BL_CATS_BAR  = ['venda_bar','forn_bar','manut_bar','impostos_bar','inv_bar'];
+const BL_CATS_LOJA = ['venda_loja','forn_loja','com_loja_vendas','manut_loja','impostos_loja'];
+const BL_NOMES = {bar:'Bar', loja:'Loja', comum:'Comum', total:'Bar + Loja', fora:'Fora'};
+const BL_COLS  = ['bar','loja','comum'];
+const BL_DRE = [
+  { secoes:[{id:'bruta', titulo:'Receita operacional bruta', sinal:1}],            sub:null },
+  { secoes:[{id:'deduc', titulo:'Deduções da receita bruta', sinal:-1}],           sub:{id:'recLiq',     label:'Receita operacional líquida'} },
+  { secoes:[{id:'cmv',   titulo:'Custos das mercadorias vendidas', sinal:-1}],     sub:{id:'lucroBruto', label:'Lucro bruto'} },
+  { secoes:[{id:'op',    titulo:'Despesas operacionais', sinal:-1}],               sub:{id:'resOp',      label:'Resultado operacional'} },
+  { secoes:[{id:'recfin',titulo:'Receitas financeiras', sinal:1},
+            {id:'fin',   titulo:'Despesas financeiras', sinal:-1},
+            {id:'outrec',titulo:'Outras receitas', sinal:1},
+            {id:'outdesp',titulo:'Outras despesas', sinal:-1},
+            {id:'inv',   titulo:'Investimentos', sinal:-1}],                       sub:{id:'resLiq',     label:'Resultado líquido do período'} },
+];
+let blCharts = {};
+let blVisao = 'ambos';   // ambos | bar | loja
+let blSepar = null;      // estado da janela de separação
+
+function blEsc(s) { return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function blDestinoCategoria(cat) {
+  if(!cat) return null;
+  if(BL_CATS_BAR.includes(cat.id))  return 'bar';
+  if(BL_CATS_LOJA.includes(cat.id)) return 'loja';
+  // Categorias criadas em Configurações: reconhece "Bar" ou "Loja" no nome
+  const temBar = /\bbar\b/i.test(cat.label||''), temLoja = /\bloja\b/i.test(cat.label||'');
+  if(temBar && temLoja) return 'comum';
+  return temBar ? 'bar' : temLoja ? 'loja' : null;
+}
+
+function blClassificar(empresa, subcat, catDestino) {
+  if(subcat==='fora') return {destino:'fora', origem:'manual'};
+  if(catDestino) return {destino:catDestino, origem:'categoria'};
+  if(BL_COLS.includes(subcat)) return {destino:subcat, origem:'manual'};
+  if(empresa==='Comércio') return {destino:'comum', origem:'pendente'};
+  return {destino:'fora', origem:'empresa'};
+}
+
+function blSecao(tipo, cat) {
+  const g = cat?.grupoDRE || '';
+  if(tipo==='receita') {
+    if(!cat || g==='Outras Receitas') return 'outrec';
+    return g==='Receita Financeira' ? 'recfin' : 'bruta';
+  }
+  if(!cat) return 'outdesp';
+  if(cat.grupo==='Investimentos') return 'inv';
+  return {'Deduções da Receita Bruta':'deduc','Custos das Mercadorias':'cmv','Despesa Financeira':'fin','Outras Despesas':'outdesp'}[g] || 'op';
+}
+
+// Meses fechados + meses ainda em aberto que já têm realizados
+function blMeses() {
+  const meses = {};
+  (STATE.realizados||[]).forEach(r=>{ if(r.data) meses[r.data.slice(0,7).replace('-','_')]='aberto'; });
+  Object.keys(STATE.fechamentos||{}).forEach(k=>{ meses[k]='fechado'; });
+  return meses;
+}
+
+function blItens(key) {
+  const f = STATE.fechamentos[key];
+  let pagar, receber;
+  if(f) { pagar = f.lancamentos?.pagar||[]; receber = f.lancamentos?.receber||[]; }
+  else {
+    const doMes = (STATE.realizados||[]).filter(r=>r.data && r.data.slice(0,7).replace('-','_')===key);
+    pagar = doMes.filter(r=>r.tipo==='pago'); receber = doMes.filter(r=>r.tipo==='recebido');
+  }
+  const montar = (ref, tipo) => {
+    const lista = tipo==='receita' ? CATS_RECEITA : CATS_DESPESA;
+    const cat = lista.find(c=>c.id===migrarCatId(ref.categoria||'')) || null;
+    const catDestino = blDestinoCategoria(cat);
+    return {
+      ref, tipo, catDestino,
+      empresa: ref.empresa||'—', desc: ref.desc||ref.nome||'', data: ref.data||'',
+      cent: Math.round(parseFloat(ref.valor||0)*100) || 0,
+      grupo: cat ? cat.grupo : (tipo==='receita'?'Outras Receitas':'Outras Despesas'),
+      conta: cat ? cat.label : 'Sem categoria',
+      secao: blSecao(tipo, cat),
+      ...blClassificar(ref.empresa, ref.subcat, catDestino)
+    };
+  };
+  return [...receber.map(r=>montar(r,'receita')), ...pagar.map(p=>montar(p,'despesa'))];
+}
+
+// Tudo em centavos inteiros, para os totais baterem exatamente
+function blCalcular(itens) {
+  const zero = () => ({bar:0, loja:0, comum:0, total:0});
+  const contas = new Map(), sec = {}, sub = {}, rec = zero(), desp = zero(), res = zero();
+  BL_DRE.forEach(b=>b.secoes.forEach(s=>{ sec[s.id]=zero(); }));
+  itens.filter(i=>i.destino!=='fora').forEach(i=>{
+    const k = `${i.tipo}|${i.grupo}|${i.conta}`;
+    if(!contas.has(k)) contas.set(k, {tipo:i.tipo, secao:i.secao, grupo:i.grupo, conta:i.conta, v:zero()});
+    const tot = i.tipo==='receita' ? rec : desp;
+    [contas.get(k).v, sec[contas.get(k).secao], tot].forEach(o=>{ o[i.destino]+=i.cent; o.total+=i.cent; });
+  });
+  const acum = zero(), todas = [...BL_COLS,'total'];
+  BL_DRE.forEach(b=>{
+    b.secoes.forEach(s=>todas.forEach(c=>{ acum[c]+=s.sinal*sec[s.id][c]; }));
+    if(b.sub) sub[b.sub.id] = {...acum};
+  });
+  todas.forEach(c=>{ res[c]=rec[c]-desp[c]; });
+  // Mantém a ordem do plano de contas
+  const ordem = new Map(); [...CATS_RECEITA,...CATS_DESPESA].forEach((c,i)=>{ const k=c.grupo+'|'+c.label; if(!ordem.has(k)) ordem.set(k,i); });
+  const pos = c => ordem.get(c.grupo+'|'+c.conta) ?? 9999;
+  return { contas:[...contas.values()].sort((a,b)=>pos(a)-pos(b)), sec, sub, rec, desp, res };
+}
+
+// Contas com valor nas colunas pedidas, agrupadas na ordem do plano de contas
+function blAgrupar(calc, filtro, cols) {
+  const grupos = new Map();
+  calc.contas.filter(c=>filtro(c) && cols.some(x=>c.v[x]!==0)).forEach(c=>{
+    if(!grupos.has(c.grupo)) grupos.set(c.grupo, {grupo:c.grupo, contas:[], v:{bar:0,loja:0,comum:0,total:0}});
+    const g = grupos.get(c.grupo); g.contas.push(c);
+    Object.keys(g.v).forEach(x=>{ g.v[x]+=c.v[x]; });
+  });
+  return [...grupos.values()];
+}
+
+// Bate a análise com o total da Vita Comércio mostrado em Análises & DRE
+function blConferencia(itens) {
+  const soma = (tipo, f) => itens.filter(i=>i.tipo===tipo && f(i)).reduce((t,i)=>t+i.cent,0);
+  return ['receita','despesa'].map(t=>({
+    comercio: soma(t, i=>i.empresa==='Comércio'),
+    outras:   soma(t, i=>i.empresa!=='Comércio' && i.destino!=='fora'),
+    fora:     soma(t, i=>i.empresa==='Comércio' && i.destino==='fora'),
+    total:    soma(t, i=>i.destino!=='fora'),
+  }));
+}
+
+// Grupo com uma única conta de mesmo nome aparece em uma linha só
+function blUnico(g) { return g.contas.length===1 && g.contas[0].conta===g.grupo; }
+
+function blPct(v, base) { return base>0 ? (v/base*100).toFixed(1).replace('.',',')+'%' : '—'; }
+
+// ── Página ────────────────────────────────────────────────
+function renderBarLojaPage() {
+  const sel = document.getElementById('bl-mes-sel');
+  const meses = blMeses(), keys = Object.keys(meses).sort().reverse(), atual = sel.value;
+  sel.innerHTML = keys.length ? keys.map(k=>`<option value="${k}">${mesNome(k)}${meses[k]==='aberto'?' (em aberto)':''}</option>`).join('') : '<option value="">Nenhum mês com lançamentos</option>';
+  if(atual && meses[atual]) sel.value = atual;
+  renderBarLoja();
+}
+
+function setVisaoBarLoja(v) {
+  blVisao = v;
+  document.querySelectorAll('#bl-visao .chip').forEach(c=>c.classList.toggle('active', c.dataset.visao===v));
+  renderBarLoja();
+}
+
+function renderBarLoja() {
+  Object.values(blCharts).forEach(c=>{ try{ c.destroy(); }catch(e){} });
+  blCharts = {};
+  const key = document.getElementById('bl-mes-sel')?.value;
+  const el = document.getElementById('bl-content');
+  if(!key) { el.innerHTML='<div class="empty-state"><p>Ainda não há lançamentos realizados nem meses fechados.</p></div>'; return; }
+
+  const itens = blItens(key), calc = blCalcular(itens);
+  const pend = itens.filter(i=>i.origem==='pendente');
+  const semCat = itens.filter(i=>i.destino!=='fora' && i.conta==='Sem categoria');
+  const temComum = calc.contas.some(c=>c.v.comum!==0);
+  const ambos = blVisao==='ambos';
+  const alvo = ambos ? 'total' : blVisao;
+  const cols = ambos ? ['bar','loja',...(temComum?['comum']:[]),'total'] : [blVisao];
+  const filtroCols = ambos ? BL_COLS : [blVisao];
+  const titulo = `${ambos?'Bar + Loja':BL_NOMES[blVisao]} — ${mesNome(key)}`;
+  const m = c => brl(c/100);
+  const cor = v => v>=0?'text-green':'text-red';
+  const nCols = cols.length + 2;
+  const base = calc.sec.bruta;
+
+  const th = (ultimo) => `<thead><tr><th>Conta</th>${cols.map(c=>`<th style="text-align:right;">${ambos?BL_NOMES[c]:'Valor'}</th>`).join('')}<th style="text-align:right;">${ultimo}</th></tr></thead>`;
+  const linha = (label, v, pct, o={}) => `<tr style="${o.tr||''}"><td style="${o.td||''}">${label}</td>${cols.map(c=>`<td class="mono ${o.sinal?cor(v[c]):''}" style="text-align:right;white-space:nowrap;${o.num||''}${c==='total'?'font-weight:600;':''}">${v[c]===0&&o.zero?'<span style="color:var(--text-dim);">—</span>':m(v[c])}</td>`).join('')}<td style="text-align:right;color:var(--text-muted);${o.num||''}">${pct}</td></tr>`;
+  const E = {
+    secao:{tr:'background:var(--surface2);border-top:1px solid var(--border);', td:'font-weight:700;', num:'font-weight:700;', zero:true},
+    grupo:{td:'padding-left:22px;font-weight:600;', num:'font-weight:600;', zero:true},
+    conta:{td:'padding-left:38px;color:var(--text-muted);font-size:12px;', num:'font-size:12px;', zero:true},
+    sub:  {tr:'border-top:2px solid var(--border);background:var(--loc-dim);', td:'font-weight:700;', num:'font-weight:700;', sinal:true},
+  };
+
+  // DRE
+  const dre = BL_DRE.map((b,ib)=>{
+    const secs = b.secoes.map(s=>{
+      const grupos = blAgrupar(calc, c=>c.secao===s.id, filtroCols);
+      if(ib===4 && !grupos.length) return '';
+      return linha(`(${s.sinal>0?'+':'−'}) ${s.titulo}`, calc.sec[s.id], blPct(calc.sec[s.id][alvo], base[alvo]), E.secao)
+        + grupos.map(g=>(grupos.length>1?linha(blEsc(g.grupo), g.v, blPct(g.v[alvo], base[alvo]), E.grupo):'')
+        + (grupos.length>1&&blUnico(g) ? '' : g.contas.map(c=>linha(blEsc(c.conta), c.v, blPct(c.v[alvo], base[alvo]), E.conta)).join(''))).join('');
+    }).join('');
+    return secs + (b.sub ? linha('= '+b.sub.label, calc.sub[b.sub.id], blPct(calc.sub[b.sub.id][alvo], base[alvo]), E.sub) : '');
+  }).join('');
+
+  // Balancete
+  const balLado = (tipo, tot, nome) => linha(nome, tot, '100%', E.secao).replace('100%', tot[alvo]?'100%':'—')
+    + blAgrupar(calc, c=>c.tipo===tipo, filtroCols).map(g=>linha(blEsc(g.grupo), g.v, blPct(g.v[alvo], tot[alvo]), E.grupo)
+    + (blUnico(g) ? '' : g.contas.map(c=>linha(blEsc(c.conta), c.v, blPct(c.v[alvo], tot[alvo]), E.conta)).join(''))).join('');
+  const bal = balLado('receita', calc.rec, 'Receitas') + balLado('despesa', calc.desp, 'Despesas')
+    + linha('Resultado (receitas − despesas)', calc.res, '', E.sub);
+
+  const conf = blConferencia(itens);
+  const lConf = (label, k, sinal, forte) => { const r=sinal*conf[0][k], d=sinal*conf[1][k]; return `<tr style="${forte?'border-top:2px solid var(--border);font-weight:700;':''}"><td>${label}</td><td class="mono" style="text-align:right;">${m(r)}</td><td class="mono" style="text-align:right;">${m(d)}</td><td class="mono ${forte?cor(r-d):''}" style="text-align:right;">${m(r-d)}</td></tr>`; };
+
+  const margem = base[alvo]>0 ? calc.res[alvo]/base[alvo]*100 : null;
+  const comparativo = !ambos ? '' : `<div class="${temComum?'grid-3':'grid-2'} mb-4">${cols.filter(c=>c!=='total').map(c=>`
+      <div class="card"><div class="card-title">${c==='comum'?'Comum / sem separação':BL_NOMES[c]}</div>
+        <div class="flex-between" style="font-size:13px;margin-bottom:6px;"><span class="text-muted">Receitas</span><span class="mono">${m(calc.rec[c])}</span></div>
+        <div class="flex-between" style="font-size:13px;margin-bottom:8px;"><span class="text-muted">Despesas</span><span class="mono">${m(calc.desp[c])}</span></div>
+        <div class="flex-between" style="border-top:1px solid var(--border);padding-top:8px;font-weight:700;"><span>Resultado</span><span class="mono ${cor(calc.res[c])}">${m(calc.res[c])}</span></div>
+      </div>`).join('')}</div>`;
+
+  el.innerHTML = `
+    ${pend.length?`<div class="alert alert-yellow" style="align-items:center;flex-wrap:wrap;"><span>⚠</span><span style="flex:1;min-width:220px;">${pend.length} lançamento(s) da Vita Comércio ainda sem separação entre Bar e Loja: ${m(pend.filter(i=>i.tipo==='receita').reduce((t,i)=>t+i.cent,0))} em receitas e ${m(pend.filter(i=>i.tipo==='despesa').reduce((t,i)=>t+i.cent,0))} em despesas. ${ambos?'Estão na coluna Comum.':'Não entram nesta visão.'}</span><button class="btn btn-ghost btn-sm" onclick="abrirModalSepararBarLoja()">Separar agora</button></div>`:''}
+    ${semCat.length?`<div class="alert alert-yellow"><span>⚠</span><span>${semCat.length} lançamento(s) sem categoria reconhecida. Aparecem como "Sem categoria".</span></div>`:''}
+    ${!ambos&&(calc.desp.comum||calc.rec.comum)?`<div class="alert alert-yellow"><span>⚠</span><span>Esta visão mostra só o que é direto de ${BL_NOMES[blVisao]}. Ficam de fora os valores comuns: ${m(calc.rec.comum)} em receitas e ${m(calc.desp.comum)} em despesas.</span></div>`:''}
+    <div class="grid-4 mb-4">
+      <div class="stat-card positive"><div class="stat-label">Receitas</div><div class="stat-value text-green" style="font-size:18px;">${m(calc.rec[alvo])}</div></div>
+      <div class="stat-card negative"><div class="stat-label">Despesas</div><div class="stat-value text-red" style="font-size:18px;">${m(calc.desp[alvo])}</div></div>
+      <div class="stat-card ${calc.res[alvo]>=0?'positive':'negative'}"><div class="stat-label">Resultado</div><div class="stat-value ${cor(calc.res[alvo])}" style="font-size:18px;">${m(calc.res[alvo])}</div></div>
+      <div class="stat-card"><div class="stat-label">Margem líquida</div><div class="stat-value" style="font-size:18px;">${margem===null?'—':margem.toFixed(1).replace('.',',')+'%'}</div><div class="stat-sub">sobre a receita bruta</div></div>
+    </div>
+    ${comparativo}
+    <div class="grid-2 mb-4">
+      <div class="card"><div class="card-title">${ambos?'Bar x Loja no mês':'Despesas por grupo'}</div><div style="position:relative;height:240px;"><canvas id="bl-chart-1"></canvas></div></div>
+      <div class="card"><div class="card-title">Resultado por mês</div><div style="position:relative;height:240px;"><canvas id="bl-chart-2"></canvas></div></div>
+    </div>
+    <div class="card mb-4"><div class="card-title">DRE — ${titulo}</div><div class="table-wrap"><table>${th('% Rec. bruta')}<tbody>${dre}</tbody></table></div></div>
+    <div class="card mb-4"><div class="card-title">Balancete — ${titulo}</div><div class="table-wrap"><table>${th('% do total')}<tbody>${bal}</tbody></table></div></div>
+    ${ambos?`<div class="card mb-4"><div class="card-title">Conferência com a Vita Comércio</div><div class="table-wrap"><table>
+      <thead><tr><th></th><th style="text-align:right;">Receitas</th><th style="text-align:right;">Despesas</th><th style="text-align:right;">Resultado</th></tr></thead><tbody>
+      ${lConf('Total da Vita Comércio no mês','comercio',1)}
+      ${lConf('(+) Lançamentos do Bar e Loja em outras empresas','outras',1)}
+      ${lConf('(−) Lançamentos da Vita Comércio marcados como fora','fora',-1)}
+      ${lConf('= Total Bar + Loja','total',1,true)}
+      </tbody></table></div></div>`:''}`;
+
+  if(typeof Chart==='undefined') return;
+  const claro = document.body.classList.contains('light');
+  const c1 = blGrafico1(calc, blVisao, temComum, claro), c2 = blGrafico2(blVisao, claro);
+  blCharts.a = new Chart(document.getElementById('bl-chart-1'), c1);
+  blCharts.b = new Chart(document.getElementById('bl-chart-2'), c2);
+}
+
+// ── Gráficos (usados na tela e no Excel) ──────────────────
+function blCores(claro) {
+  return claro ? {bar:'#C2570C', loja:'#1D6FA5', comum:'#8A8F9C', total:'#1A3A5C', txt:'#4b5563', grid:'#e5e7eb'}
+               : {bar:'#D9691E', loja:'#3B8FCB', comum:'#7a7f94', total:'#C9A84C', txt:'#9aa0b4', grid:'#2a2d38'};
+}
+function blOpcoes(claro, horizontal, legenda) {
+  const k = blCores(claro), valor = {ticks:{color:k.txt, maxTicksLimit:6, callback:v=>'R$ '+Number(v).toLocaleString('pt-BR')}, grid:{color:k.grid}}, cat = {ticks:{color:k.txt}, grid:{display:false}};
+  return { responsive:true, maintainAspectRatio:false, indexAxis:horizontal?'y':'x',
+    plugins:{ legend:{display:legenda, labels:{color:k.txt, boxWidth:12}}, tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${brl(c.raw)}`}} },
+    scales: horizontal ? {x:valor, y:cat} : {x:cat, y:valor} };
+}
+function blGrafico1(calc, visao, temComum, claro) {
+  const k = blCores(claro);
+  if(visao==='ambos') {
+    return { type:'bar', data:{ labels:['Receitas','Despesas','Resultado'], datasets:['bar','loja',...(temComum?['comum']:[])].map(c=>({label:BL_NOMES[c], data:[calc.rec[c],calc.desp[c],calc.res[c]].map(v=>v/100), backgroundColor:k[c], borderRadius:4, maxBarThickness:44})) }, options:blOpcoes(claro,false,true) };
+  }
+  const g = blAgrupar(calc, c=>c.tipo==='despesa', [visao]).map(x=>[x.grupo, x.v[visao]/100]).sort((a,b)=>b[1]-a[1]);
+  return { type:'bar', data:{ labels:g.map(x=>x[0]), datasets:[{label:'Despesas', data:g.map(x=>x[1]), backgroundColor:k[visao], borderRadius:4, maxBarThickness:24}] }, options:blOpcoes(claro,true,false) };
+}
+function blGrafico2(visao, claro, ate) {
+  const k = blCores(claro);
+  const keys = Object.keys(blMeses()).filter(x=>!ate||x<=ate).sort().slice(-12), res = keys.map(x=>blCalcular(blItens(x)).res);
+  const cols = visao==='ambos' ? ['bar','loja'] : [visao];
+  const nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  return { type:'bar', data:{ labels:keys.map(x=>nomes[+x.slice(5)-1]+'/'+x.slice(2,4)), datasets:cols.map(c=>({label:BL_NOMES[c], data:res.map(r=>r[c]/100), backgroundColor:k[c], borderRadius:4, maxBarThickness:32})) }, options:blOpcoes(claro,false,cols.length>1) };
+}
+
+// ── Separar lançamentos entre Bar, Loja e Comum ───────────
+function abrirModalSepararBarLoja() {
+  if(IS_VIEW_MODE || PERMS['bar-loja']?.editar===false) { toast('Você não tem permissão para editar.','warning'); return; }
+  const key = document.getElementById('bl-mes-sel')?.value;
+  if(!key) return;
+  const itens = blItens(key);
+  blSepar = { key, itens, mudancas:new Map() };
+  const temPend = itens.some(i=>i.origem==='pendente');
+  document.getElementById('modal-separar-bar-loja')?.remove();
+  const b = document.createElement('div');
+  b.className='modal-backdrop'; b.id='modal-separar-bar-loja';
+  b.innerHTML = `<div class="modal modal-xl">
+    <div class="modal-title" style="margin-bottom:8px;">Separar Bar e Loja — ${mesNome(key)}</div>
+    <p style="color:var(--text-muted);font-size:13px;margin-bottom:14px;">Categorias do Bar e da Loja já entram sozinhas. Aqui você separa o resto da Vita Comércio e puxa lançamentos de outras empresas, como um salário. Valores e categorias não mudam.</p>
+    <div class="flex-gap mb-3" style="flex-wrap:wrap;">
+      <select class="form-select" id="bls-filtro" style="width:290px;" onchange="renderSepararBarLoja()">
+        <option value="pendentes">Vita Comércio sem separação</option>
+        <option value="comercio">Vita Comércio, todos</option>
+        <option value="outras">Outras empresas, fora da análise</option>
+        <option value="analise">Tudo que está na análise</option>
+        <option value="fora">Marcados como fora</option>
+      </select>
+      <input class="form-input" id="bls-busca" placeholder="Buscar descrição, categoria ou empresa" style="width:280px;" oninput="renderSepararBarLoja()">
+      <span style="flex:1;"></span>
+      <select class="form-select" id="bls-lote" style="width:130px;"><option value="bar">Bar</option><option value="loja">Loja</option><option value="comum">Comum</option><option value="fora">Fora</option></select>
+      <button class="btn btn-ghost btn-sm" onclick="aplicarLoteBarLoja()">Aplicar aos listados</button>
+    </div>
+    <div class="import-preview" style="max-height:52vh;" id="bls-tabela"></div>
+    <div class="modal-footer" style="align-items:center;"><span id="bls-contador" style="flex:1;font-size:12px;color:var(--text-muted);"></span>
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-separar-bar-loja').remove()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarSeparacaoBarLoja()">Salvar separação</button></div>
+  </div>`;
+  document.body.appendChild(b);
+  document.getElementById('bls-filtro').value = temPend ? 'pendentes' : 'comercio';
+  renderSepararBarLoja();
+}
+
+// Valor do campo: '' = regra automática
+function blValorSepar(i) {
+  if(i.ref.subcat==='fora') return 'fora';
+  return (!i.catDestino && BL_COLS.includes(i.ref.subcat)) ? i.ref.subcat : '';
+}
+function blListadosSepar() {
+  const filtro = document.getElementById('bls-filtro').value;
+  const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const q = norm(document.getElementById('bls-busca').value.trim());
+  return blSepar.itens.map((i,n)=>[i,n]).filter(([i])=>{
+    const ok = filtro==='pendentes' ? i.origem==='pendente' : filtro==='comercio' ? i.empresa==='Comércio'
+      : filtro==='outras' ? (i.empresa!=='Comércio' && i.destino==='fora') : filtro==='fora' ? (i.destino==='fora' && i.origem==='manual') : i.destino!=='fora';
+    return ok && (!q || norm(`${i.desc} ${i.grupo} ${i.conta} ${i.empresa}`).includes(q));
+  }).sort((a,b)=>b[0].cent-a[0].cent);
+}
+function renderSepararBarLoja() {
+  const lista = blListadosSepar();
+  const op = (v,t,s) => `<option value="${v}" ${v===s?'selected':''}>${t}</option>`;
+  document.getElementById('bls-tabela').innerHTML = !lista.length ? '<div class="empty-state"><p>Nenhum lançamento neste filtro.</p></div>' : `<table>
+    <thead><tr><th>Tipo</th><th>Empresa</th><th>Descrição</th><th>Categoria</th><th>Data</th><th style="text-align:right;">Valor</th><th>Vai para</th></tr></thead><tbody>${lista.map(([i,n])=>{
+      const v = blSepar.mudancas.has(n) ? blSepar.mudancas.get(n) : blValorSepar(i);
+      const opcoes = i.catDestino ? op('',`${BL_NOMES[i.catDestino]} (pela categoria)`,v)+op('fora','Fora',v)
+        : op('', i.empresa==='Comércio'?'— A separar —':'— Não entra —', v)+op('bar','Bar',v)+op('loja','Loja',v)+op('comum','Comum aos dois',v)+(i.empresa==='Comércio'?op('fora','Fora',v):'');
+      return `<tr><td><span class="badge ${i.tipo==='receita'?'badge-green':'badge-red'}">${i.tipo==='receita'?'Receita':'Despesa'}</span></td>
+        <td><span class="badge badge-${EMP_CLASS[i.empresa]||'nc'}">${blEsc(i.empresa)}</span></td>
+        <td title="${blEsc(i.desc)}" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${blEsc(i.desc)}</td>
+        <td style="color:var(--text-muted);">${blEsc(i.conta)}</td><td style="white-space:nowrap;">${formatDate(i.data)}</td>
+        <td class="mono" style="text-align:right;white-space:nowrap;">${brl(i.cent/100)}</td>
+        <td><select data-n="${n}" onchange="marcarSepararBarLoja(this)" style="${blSepar.mudancas.has(n)?'border-color:var(--yellow);':''}">${opcoes}</select></td></tr>`;
+    }).join('')}</tbody></table>`;
+  blContadorSepar(lista);
+}
+function blContadorSepar(lista) {
+  document.getElementById('bls-contador').textContent = `${lista.length} listado(s), ${brl(lista.reduce((t,[i])=>t+i.cent,0)/100)} · ${blSepar.mudancas.size} alteração(ões) para salvar`;
+}
+function blMarcar(n, v) { if(v===blValorSepar(blSepar.itens[n])) blSepar.mudancas.delete(n); else blSepar.mudancas.set(n, v); }
+function marcarSepararBarLoja(sel) {
+  const n = +sel.dataset.n; blMarcar(n, sel.value);
+  sel.style.borderColor = blSepar.mudancas.has(n) ? 'var(--yellow)' : '';
+  blContadorSepar(blListadosSepar());
+}
+function aplicarLoteBarLoja() {
+  const v = document.getElementById('bls-lote').value; let pulados = 0;
+  blListadosSepar().forEach(([i,n])=>{
+    if((i.catDestino && v!=='fora') || (v==='fora' && !i.catDestino && i.empresa!=='Comércio')) { pulados++; return; }
+    blMarcar(n, v);
+  });
+  renderSepararBarLoja();
+  if(pulados) toast(`${pulados} lançamento(s) mantido(s): já são definidos pela categoria ou já estão fora.`,'info');
+}
+function salvarSeparacaoBarLoja() {
+  const {key, itens, mudancas} = blSepar;
+  if(!mudancas.size) { toast('Nenhuma alteração para salvar.','info'); return; }
+  mudancas.forEach((v,n)=>{ itens[n].ref.subcat = v || null; });
+  if(STATE.fechamentos[key]) saveFechamentos(); else saveToStorage();
+  document.getElementById('modal-separar-bar-loja').remove();
+  toast(`${mudancas.size} lançamento(s) separado(s).`,'success');
+  blSepar = null;
+  renderBarLoja();
+}
+
+// ── Excel formatado (ExcelJS, carregado só na hora de exportar) ──
+function blCarregarExcelJS() {
+  if(window.ExcelJS) return Promise.resolve();
+  const tentar = src => new Promise((ok,erro)=>{ const s=document.createElement('script'); s.src=src; s.onload=()=>window.ExcelJS?ok():erro(); s.onerror=()=>{ s.remove(); erro(); }; document.head.appendChild(s); });
+  return tentar('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js')
+    .catch(()=>tentar('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'))
+    .catch(()=>{ throw new Error('não foi possível carregar o gerador de Excel. Verifique a internet.'); });
+}
+
+function blImagemGrafico(cfg) {
+  const cv = document.createElement('canvas'); cv.width=640; cv.height=330;
+  const curto = v => (v<0?'-':'')+(Math.abs(v)>=1000 ? (Math.abs(v)/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil' : Math.round(Math.abs(v)).toLocaleString('pt-BR'));
+  const n = cfg.data.labels.length*cfg.data.datasets.length;
+  cfg.options = {...cfg.options, responsive:false, animation:false, devicePixelRatio:2, layout:{padding:{top:14,right:10,left:6,bottom:6}}};
+  cfg.plugins = [{ id:'fundo', beforeDraw:ch=>{ const x=ch.ctx; x.save(); x.fillStyle='#ffffff'; x.fillRect(0,0,ch.width,ch.height); x.restore(); },
+    afterDatasetsDraw:ch=>{ if(n>14) return; const x=ch.ctx; x.save(); x.font='600 10px sans-serif'; x.fillStyle='#374151'; x.textAlign='center';
+      ch.data.datasets.forEach((d,i)=>ch.getDatasetMeta(i).data.forEach((b,j)=>{ if(d.data[j]) x.fillText(curto(d.data[j]), b.x, d.data[j]>=0?b.y-5:b.y+12); })); x.restore(); } }];
+  const ch = new Chart(cv, cfg), url = cv.toDataURL('image/png'); ch.destroy();
+  return url;
+}
+
+async function exportarBarLojaExcel() {
+  const key = document.getElementById('bl-mes-sel')?.value;
+  if(!key) { toast('Selecione um mês para exportar.','warning'); return; }
+  const btn = document.getElementById('bl-btn-excel');
+  btn.disabled = true; btn.textContent = 'Gerando...';
+  try {
+    await blCarregarExcelJS();
+    const buf = await blMontarExcel(key).xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download = `Vita_Bar_e_Loja_${key}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+    toast('Excel gerado!','success');
+  } catch(e) { console.error('[bar-loja] erro no Excel:', e); toast('Erro ao gerar Excel: '+e.message,'error',6000); }
+  finally { btn.disabled=false; btn.textContent='📊 Exportar Excel'; }
+}
+
+function blMontarExcel(key) {
+  const itens = blItens(key), calc = blCalcular(itens), mes = mesNome(key), aberto = !STATE.fechamentos[key];
+  const temComum = calc.contas.some(c=>c.v.comum!==0);
+  const AZUL='FF1A3A5C', OURO='FFC9A84C', CINZA='FFF2F1EE', VERDE='FF1A7A5E', VERM='FFC0392B', TXT='FF2B2F38', SUAVE='FF6B7280', LINHA='FFD9D7D1', CLARO='FFE8EEF5';
+  const COR = {bar:'FFC2570C', loja:'FF1D6FA5', comum:'FF8A8F9C', total:AZUL};
+  const MOEDA = '"R$ "#,##0.00;[Red]"-R$ "#,##0.00;"–"', PCT = '0.0%;[Red]-0.0%;"–"';
+  const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
+  const fonte = o => ({name:'Calibri', size:11, color:{argb:TXT}, ...o});
+  const L = n => { let s=''; while(n>0){ s=String.fromCharCode(65+(n-1)%26)+s; n=Math.floor((n-1)/26); } return s; };
+  const wb = new ExcelJS.Workbook(); wb.creator='VitaFinanceiro'; wb.created=new Date(); wb.calcProperties={fullCalcOnLoad:true};
+  const aba = (nome, cor, opt={}) => wb.addWorksheet(nome, {properties:{tabColor:{argb:cor}}, views:[{showGridLines:false, ...(opt.view||{})}],
+    pageSetup:{paperSize:9, orientation:opt.ori||'portrait', fitToPage:true, fitToWidth:1, fitToHeight:opt.alt||0, horizontalCentered:true, margins:{left:.4,right:.4,top:.5,bottom:.5,header:.2,footer:.2}}, headerFooter:{oddFooter:'&L&8Vita Group&R&8Página &P de &N'}});
+  const num = (cel, formula, cent, fmt=MOEDA, div=100) => { cel.value={formula, result:div?cent/div:cent}; cel.numFmt=fmt; cel.alignment={horizontal:'right',vertical:'middle'}; };
+  const faixa = (ws, titulo, sub, ate) => {
+    for(let c=1;c<=ate;c++){ ws.getCell(1,c).fill=fill(AZUL); ws.getCell(2,c).fill=fill(AZUL); ws.getCell(3,c).fill=fill(OURO); }
+    ws.getRow(1).height=30; ws.getRow(2).height=20; ws.getRow(3).height=4;
+    ws.getCell('B1').value=titulo; ws.getCell('B1').font=fonte({size:18,bold:true,color:{argb:'FFFFFFFF'}}); ws.getCell('B1').alignment={vertical:'bottom'};
+    ws.getCell('B2').value=sub; ws.getCell('B2').font=fonte({size:11,color:{argb:'FFD5DEE8'}}); ws.getCell('B2').alignment={vertical:'top'};
+  };
+  const periodo = `Vita Group  |  ${mes}${aberto?' (mês em aberto, valores parciais)':''}`;
+
+  // Cria na ordem em que aparecem
+  const wsR = aba('Resumo', OURO, {ori:'landscape'}), wsD = aba('DRE', AZUL, {alt:1, view:{state:'frozen',xSplit:2,ySplit:5}}), wsB = aba('Balancete', AZUL, {alt:1, view:{state:'frozen',xSplit:2,ySplit:5}});
+  const wsBar = aba('Bar', COR.bar, {alt:1}), wsLoja = aba('Loja', COR.loja, {alt:1}), wsL = aba('Lançamentos', COR.comum, {ori:'landscape', view:{state:'frozen',ySplit:5}});
+
+  // ── Lançamentos (base de todas as fórmulas) ──
+  const lanc = itens.filter(i=>i.destino!=='fora' || i.empresa==='Comércio').sort((a,b)=>a.tipo===b.tipo ? a.data.localeCompare(b.data) : (a.tipo==='receita'?-1:1));
+  const INI=6, FIM=Math.max(INI, INI+lanc.length-1);
+  const R = c => `'Lançamentos'!$${c}$${INI}:$${c}$${FIM}`;
+  faixa(wsL, 'Lançamentos', periodo+'  |  Mudar a coluna "Vai para" recalcula a DRE e o balancete', 10);
+  [2,12,11,13,52,30,34,12,16,24].forEach((w,i)=>{ wsL.getColumn(i+1).width=w; });
+  ['Data','Tipo','Empresa','Descrição','Grupo','Conta','Vai para','Valor','Como foi definido'].forEach((t,i)=>{
+    const c=wsL.getCell(5,i+2); c.value=t; c.fill=fill(CLARO); c.font=fonte({bold:true,color:{argb:AZUL}}); c.border={bottom:{style:'medium',color:{argb:AZUL}}}; c.alignment={vertical:'middle',horizontal:t==='Valor'?'right':'left', indent:t==='Como foi definido'?1:0}; });
+  wsL.getRow(5).height=22;
+  const ORIG = {categoria:'Pela categoria', manual:'Separado manualmente', pendente:'Sem separação', empresa:''};
+  lanc.forEach((i,n)=>{
+    const r=wsL.getRow(INI+n), [y,m,d]=(i.data||'').split('-').map(Number);
+    const vals=[y?new Date(Date.UTC(y,m-1,d)):'', i.tipo==='receita'?'Receita':'Despesa', i.empresa, i.desc, i.grupo, i.conta, BL_NOMES[i.destino], i.cent/100, ORIG[i.origem]];
+    vals.forEach((v,k)=>{ const c=r.getCell(k+2); c.value=v; c.font=fonte({size:10, color:{argb:i.destino==='fora'?SUAVE:TXT}}); c.border={bottom:{style:'hair',color:{argb:LINHA}}}; if(n%2) c.fill=fill('FFFAF9F7'); });
+    r.getCell(2).numFmt='dd/mm/yyyy'; r.getCell(2).alignment={horizontal:'left'}; r.getCell(9).numFmt=MOEDA; r.getCell(10).alignment={horizontal:'left',indent:1};
+    r.getCell(3).font=fonte({size:10,bold:true,color:{argb:i.tipo==='receita'?VERDE:VERM}});
+    r.getCell(8).font=fonte({size:10,bold:true,color:{argb:COR[i.destino]||SUAVE}});
+    r.getCell(8).dataValidation={type:'list', allowBlank:false, formulae:['"Bar,Loja,Comum,Fora"']};
+  });
+  wsL.autoFilter={from:{row:5,column:2},to:{row:FIM,column:10}};
+  wsL.pageSetup.printTitlesRow='1:5';
+
+  // ── Colunas de valores ──
+  const colunas = (ids) => { let c=3; const out=ids.map(id=>{ const o={id, v:c, p:id==='comum'?null:c+1}; c+=o.p?2:1; return o; }); out.fim=c-1; return out; };
+  const soma = (tipo, grupo, celConta, id) => `SUMIFS(${R('I')},${R('C')},"${tipo==='receita'?'Receita':'Despesa'}",${R('F')},"${grupo.replace(/"/g,'""')}",${R('G')},${celConta},${R('H')},"${BL_NOMES[id]}")`;
+  const positivo = (ws, ref) => ws.addConditionalFormatting({ref, rules:[{type:'cellIs',operator:'lessThan',priority:1,formulae:[0],style:{font:{color:{argb:VERM}}}},{type:'cellIs',operator:'greaterThan',priority:2,formulae:[0],style:{font:{color:{argb:VERDE}}}}]});
+  const cabecalho = (ws, r, cols, rot, pctNome) => {
+    const h=ws.getCell(r,2); h.value=rot; h.font=fonte({bold:true,color:{argb:'FFFFFFFF'}}); h.fill=fill(AZUL); h.alignment={horizontal:'left',vertical:'middle',indent:1};
+    cols.forEach(c=>{ [[c.v,BL_NOMES[c.id]],...(c.p?[[c.p,pctNome]]:[])].forEach(([k,t],i)=>{ const x=ws.getCell(r,k); x.value=t; x.font=fonte({bold:true,size:i?9:11,color:{argb:'FFFFFFFF'}}); x.fill=fill(COR[c.id]); x.alignment={horizontal:'right',vertical:'middle',wrapText:true}; }); });
+    ws.getRow(r).height=24;
+  };
+  const ESTILO = {
+    secao:{bg:CINZA, f:{bold:true}, alt:20, ind:1}, grupo:{bg:null, f:{bold:true,size:10}, alt:17, ind:2}, conta:{bg:null, f:{size:10,color:{argb:'FF4B5563'}}, alt:16, ind:3},
+    sub:{bg:CLARO, f:{bold:true,color:{argb:AZUL}}, alt:22, ind:1}, final:{bg:AZUL, f:{bold:true,size:12,color:{argb:'FFFFFFFF'}}, alt:26, ind:1},
+  };
+  // f(col) devolve a fórmula da coluna direta; a coluna total soma as diretas
+  const escrever = (ws, r, label, tipo, cols, f, v, pct) => {
+    const e=ESTILO[tipo], row=ws.getRow(r); row.height=e.alt;
+    for(let c=2;c<=cols.fim;c++){ const x=row.getCell(c); if(e.bg) x.fill=fill(e.bg); x.font=fonte(e.f); x.border = tipo==='sub'||tipo==='final' ? {top:{style:'thin',color:{argb:AZUL}}} : {bottom:{style:'hair',color:{argb:LINHA}}}; }
+    row.getCell(2).value=label; row.getCell(2).alignment={horizontal:'left',vertical:'middle',indent:e.ind};
+    const diretas=cols.filter(c=>c.id!=='total');
+    cols.forEach(c=>{
+      num(row.getCell(c.v), c.id==='total' ? diretas.map(d=>L(d.v)+r).join('+') : f(c), v[c.id], tipo==='final' ? MOEDA.replace('[Red]','') : MOEDA);
+      if(c.p && pct) { const [bl,bv]=pct(c); num(row.getCell(c.p), `IF(${bl}>0,${L(c.v)}${r}/${bl},0)`, bv>0?v[c.id]/bv:0, tipo==='final'?PCT.replace('[Red]',''):PCT, 0); row.getCell(c.p).font=fonte({...e.f,size:9,bold:false,color:{argb:tipo==='final'?'FFFFFFFF':SUAVE}}); }
+    });
+  };
+
+  function escreverDRE(ws, r, ids) {
+    const cols=colunas(ids), dir=ids.filter(x=>x!=='total'), pos={};
+    cabecalho(ws, r++, cols, 'Demonstração do resultado', '% rec. bruta');
+    const rBruta=r; let anterior=null;
+    const pct = c => [`${L(c.v)}$${rBruta}`, calc.sec.bruta[c.id]];
+    BL_DRE.forEach((b,ib)=>{
+      const partes=[];
+      b.secoes.forEach(s=>{
+        const grupos=blAgrupar(calc, c=>c.secao===s.id, dir);
+        if(ib===4 && !grupos.length) return;
+        const rs=r++, filhos=[];
+        grupos.forEach(g=>{
+          if(grupos.length>1 && blUnico(g)) { const ru=r++; escrever(ws, ru, g.grupo, 'grupo', cols, k=>soma(g.contas[0].tipo,g.grupo,`$B${ru}`,k.id), g.v, pct); filhos.push(k=>L(k.v)+ru); return; }
+          const rg = grupos.length>1 ? r++ : null, i0=r;
+          g.contas.forEach(c=>{ const rc=r++; escrever(ws, rc, c.conta, 'conta', cols, k=>soma(c.tipo,c.grupo,`$B${rc}`,k.id), c.v, pct); });
+          const fim=r-1;
+          if(rg) { escrever(ws, rg, g.grupo, 'grupo', cols, k=>`SUM(${L(k.v)}${i0}:${L(k.v)}${fim})`, g.v, pct); filhos.push(k=>L(k.v)+rg); }
+          else filhos.push(k=>`SUM(${L(k.v)}${i0}:${L(k.v)}${fim})`);
+        });
+        escrever(ws, rs, `(${s.sinal>0?'+':'−'}) ${s.titulo}`, 'secao', cols, k=>filhos.length?filhos.map(f=>f(k)).join('+'):'0', calc.sec[s.id], pct);
+        partes.push([s.sinal, rs]); pos[s.id]=rs;
+      });
+      if(!b.sub) { anterior=partes[0][1]; return; }
+      const a=anterior, rs=r++, ultimo=b.sub.id==='resLiq';
+      escrever(ws, rs, b.sub.label, ultimo?'final':'sub', cols, k=>L(k.v)+a+partes.map(([s,x])=>(s>0?'+':'-')+L(k.v)+x).join(''), calc.sub[b.sub.id], pct);
+      if(!ultimo) cols.forEach(c=>positivo(ws, L(c.v)+rs));
+      anterior=rs; pos[b.sub.id]=rs;
+    });
+    return {prox:r, pos, cols};
+  }
+
+  function escreverBalancete(ws, r, ids) {
+    const cols=colunas(ids), dir=ids.filter(x=>x!=='total'), pos={};
+    cabecalho(ws, r++, cols, 'Balancete', '% do total');
+    [['receita','Receitas',calc.rec],['despesa','Despesas',calc.desp]].forEach(([tipo,nome,tot])=>{
+      const rt=r++, gs=[], pct=c=>[`${L(c.v)}$${rt}`, tot[c.id]];
+      blAgrupar(calc, c=>c.tipo===tipo, dir).forEach(g=>{
+        const rg=r++, i0=r;
+        if(blUnico(g)) { escrever(ws, rg, g.grupo, 'grupo', cols, k=>soma(tipo,g.grupo,`$B${rg}`,k.id), g.v, pct); gs.push(rg); return; }
+        g.contas.forEach(c=>{ const rc=r++; escrever(ws, rc, c.conta, 'conta', cols, k=>soma(tipo,c.grupo,`$B${rc}`,k.id), c.v, pct); });
+        escrever(ws, rg, g.grupo, 'grupo', cols, k=>`SUM(${L(k.v)}${i0}:${L(k.v)}${r-1})`, g.v, pct); gs.push(rg);
+      });
+      escrever(ws, rt, nome, 'secao', cols, k=>gs.length?gs.map(x=>L(k.v)+x).join('+'):'0', tot, pct); pos[tipo]=rt;
+    });
+    escrever(ws, r, 'Resultado (receitas − despesas)', 'final', cols, k=>`${L(k.v)}${pos.receita}-${L(k.v)}${pos.despesa}`, calc.res, null); pos.res=r++;
+    return {prox:r, pos, cols};
+  }
+
+  const larguras = (ws, cols) => { ws.getColumn(1).width=2; ws.getColumn(2).width=46; cols.forEach(c=>{ ws.getColumn(c.v).width=17; if(c.p) ws.getColumn(c.p).width=11; }); };
+  const ids = ['bar','loja',...(temComum?['comum']:[]),'total'];
+  const nota = (ws, r, t, cor=SUAVE) => { const c=ws.getCell(r,2); c.value=t; c.font=fonte({size:10,italic:true,color:{argb:cor}}); };
+  // Só fica diferente de zero se alguém mudar "Vai para" e a conta não existir nesta aba
+  const confere = (ws, r, resCel, cond) => { const b=ws.getCell(r,2), c=ws.getCell(r,3);
+    b.value='Conferência com a aba Lançamentos (deve ser zero)'; b.font=fonte({size:10,italic:true,color:{argb:SUAVE}}); c.font=fonte({size:10,italic:true,color:{argb:SUAVE}});
+    num(c, `ROUND(SUMIFS(${R('I')},${R('C')},"Receita",${R('H')},${cond})-SUMIFS(${R('I')},${R('C')},"Despesa",${R('H')},${cond})-(${resCel}),2)`, 0, '"R$ "#,##0.00;[Red]"-R$ "#,##0.00'); };
+
+  const d = escreverDRE(wsD, 5, ids); larguras(wsD, d.cols); faixa(wsD, 'DRE  |  Bar e Loja', periodo, d.cols.fim);
+  confere(wsD, d.prox+1, `${L(d.cols.at(-1).v)}${d.pos.resLiq}`, '"<>Fora"');
+  const b = escreverBalancete(wsB, 5, ids); larguras(wsB, b.cols); faixa(wsB, 'Balancete  |  Bar e Loja', periodo, b.cols.fim);
+  confere(wsB, b.prox+1, `${L(b.cols.at(-1).v)}${b.pos.res}`, '"<>Fora"');
+
+  [[wsBar,'bar'],[wsLoja,'loja']].forEach(([ws,id])=>{
+    const x=escreverDRE(ws, 5, [id]), y=escreverBalancete(ws, x.prox+2, [id]);
+    larguras(ws, x.cols); ws.getColumn(2).width=52; ws.getColumn(3).width=20; ws.getColumn(4).width=14;
+    faixa(ws, `${BL_NOMES[id]}  |  DRE e Balancete`, periodo, x.cols.fim);
+    confere(ws, y.prox+1, `C${y.pos.res}`, `"${BL_NOMES[id]}"`);
+    if(calc.rec.comum||calc.desp.comum) nota(ws, y.prox+2, `Não inclui os valores comuns: ${brl(calc.rec.comum/100)} em receitas e ${brl(calc.desp.comum/100)} em despesas.`, VERM);
+  });
+
+  // ── Resumo ──
+  [2,24,20,3,24,20,3,24,20,2].forEach((w,i)=>{ wsR.getColumn(i+1).width=w; });
+  faixa(wsR, 'Bar e Loja  |  Resumo do mês', periodo, 10);
+  const ref = (o,aba2,linha,id) => `${aba2}!${L(o.cols.find(c=>c.id===id).v)}${linha}`;
+  [['bar',2],['loja',5],['total',8]].forEach(([id,c])=>{
+    wsR.mergeCells(5,c,5,c+1);
+    const h=wsR.getCell(5,c); h.value=BL_NOMES[id]; h.fill=fill(COR[id]); h.font=fonte({size:13,bold:true,color:{argb:'FFFFFFFF'}}); h.alignment={horizontal:'left',vertical:'middle',indent:1};
+    [['Receitas',ref(b,'Balancete',b.pos.receita,id),calc.rec[id]],['Despesas',ref(b,'Balancete',b.pos.despesa,id),calc.desp[id]],['Resultado',ref(b,'Balancete',b.pos.res,id),calc.res[id]]].forEach(([t,f,v],n)=>{
+      const r=6+n, a=wsR.getCell(r,c), x=wsR.getCell(r,c+1), res=n===2;
+      a.value=t; a.alignment={horizontal:'left',vertical:'middle',indent:1}; num(x,f,v);
+      [a,x].forEach(k=>{ k.fill=fill(res?CLARO:CINZA); k.font=fonte({bold:res,size:res?13:11}); });
+      if(res) positivo(wsR, x.address);
+    });
+    const br=ref(d,'DRE',d.pos.bruta,id), a=wsR.getCell(9,c), x=wsR.getCell(9,c+1);
+    a.value='Margem líquida'; a.alignment={horizontal:'left',vertical:'middle',indent:1}; num(x, `IF(${br}>0,${L(c+1)}8/${br},0)`, calc.sec.bruta[id]>0?calc.res[id]/calc.sec.bruta[id]:0, PCT, 0);
+    [a,x].forEach(k=>{ k.fill=fill(CINZA); k.font=fonte({}); k.border={bottom:{style:'medium',color:{argb:COR[id]}}}; });
+  });
+  wsR.getRow(5).height=26; [6,7,9].forEach(r=>{ wsR.getRow(r).height=20; }); wsR.getRow(8).height=26;
+  let r=11;
+  if(temComum) {
+    const pend=itens.filter(i=>i.origem==='pendente').length;
+    nota(wsR, r, `O total inclui valores comuns aos dois: ${brl(calc.rec.comum/100)} em receitas e ${brl(calc.desp.comum/100)} em despesas.${pend?` ${pend} lançamento(s) da Vita Comércio ainda sem separação.`:''}`, pend?VERM:SUAVE); r+=2;
+  }
+  const tit=(t,c)=>{ const x=wsR.getCell(r,c); x.value=t; x.font=fonte({bold:true,color:{argb:AZUL},size:12}); };
+  tit('Bar x Loja no mês',2); tit('Resultado por mês',6); r++;
+  [[blGrafico1(calc,'ambos',temComum,true),1],[blGrafico2('ambos',true,key),5]].forEach(([cfg,col])=>{
+    wsR.addImage(wb.addImage({base64:blImagemGrafico(cfg),extension:'png'}), {tl:{col,row:r-1}, ext:{width:500,height:258}});
+  });
+  r+=14;
+  tit('Conferência com a Vita Comércio',2); r++;
+  const cc=[2,5,6,9]; ['','Receitas','Despesas','Resultado'].forEach((t,i)=>{ const x=wsR.getCell(r,cc[i]); x.value=t; });
+  for(let c=2;c<=9;c++){ const x=wsR.getCell(r,c); x.fill=fill(AZUL); x.font=fonte({bold:true,color:{argb:'FFFFFFFF'}}); x.alignment={horizontal:'right'}; } r++;
+  const conf=blConferencia(itens), S=(t,e,h)=>`SUMIFS(${R('I')},${R('C')},"${t}"${e?`,${R('D')},"${e}"`:''}${h?`,${R('H')},"${h}"`:''})`, r0=r;
+  [['Total da Vita Comércio no mês','comercio',t=>S(t,'Comércio')],['(+) Lançamentos do Bar e Loja em outras empresas','outras',t=>S(t,'<>Comércio','<>Fora')],
+   ['(−) Lançamentos da Vita Comércio marcados como fora','fora',t=>'-'+S(t,'Comércio','Fora')],['Total Bar + Loja','total',null]].forEach(([t,k,f],n)=>{
+    const fim=n===3, s=k==='fora'?-1:1; wsR.getCell(r,2).value=t;
+    num(wsR.getCell(r,5), fim?`SUM(E${r0}:E${r-1})`:f('Receita'), s*conf[0][k]); num(wsR.getCell(r,6), fim?`SUM(F${r0}:F${r-1})`:f('Despesa'), s*conf[1][k]); num(wsR.getCell(r,9), `E${r}-F${r}`, s*(conf[0][k]-conf[1][k]));
+    for(let c=2;c<=9;c++){ const x=wsR.getCell(r,c); x.font=fonte({bold:fim,size:fim?11:10}); x.border={[fim?'top':'bottom']:{style:fim?'medium':'hair',color:{argb:fim?AZUL:LINHA}}}; if(fim) x.fill=fill(CLARO); }
+    r++;
+  });
+  wsR.pageSetup.fitToHeight=1;
+  return wb;
 }
 
 // Wire up realizados filter chips
