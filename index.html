@@ -140,6 +140,15 @@
   .history-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;cursor:pointer;transition:border-color .15s;display:flex;align-items:center;justify-content:space-between;}
   .history-card:hover{border-color:var(--loc);}
 
+  /* Linhas que abrem os lançamentos (DRE e Balancete) */
+  .linha-abre{cursor:pointer;}
+  .linha-abre:focus-visible{outline:2px solid var(--loc);outline-offset:-2px;}
+  .linha-abre:hover td:first-child,.linha-abre.aberta td:first-child{color:var(--text) !important;}
+  .drill-seta{display:inline-block;width:16px;margin-left:-16px;font-size:11px;color:var(--text-muted);transition:transform .15s;transform-origin:5px 55%;}
+  .linha-abre.aberta .drill-seta{transform:rotate(90deg);}
+  .linha-det td{font-size:12px;color:var(--text-muted);background:var(--surface2);padding-top:6px;padding-bottom:6px;}
+  .linha-det td:first-child{border-left:3px solid var(--loc);}
+
   /* Import preview table */
   .import-preview{max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);}
   .import-preview table{font-size:12px;}
@@ -379,7 +388,7 @@
     </div>
     <div class="topbar-right">
       <span id="autosave-badge">✓ Salvo</span>
-      <span style="font-size:9px;color:var(--text-dim);" title="Versão do código carregado">v20261215-1500</span>
+      <span style="font-size:9px;color:var(--text-dim);" title="Versão do código carregado">v20261216-0830</span>
       <span id="sb-status" title="Status Supabase" style="font-size:11px;padding:3px 8px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);color:var(--text-muted);">⬤ —</span>
       <button class="btn btn-ghost btn-sm" onclick="abrirSearch()" title="Busca rápida (Ctrl+K)">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -5273,6 +5282,43 @@ function salvarRealizadoManual() {
 // ════════════════════════════════════════
 let analisesCharts = {};
 
+// ── Linhas que abrem mostrando os lançamentos ─────────────
+// Cada linha registra uma função que monta seus lançamentos só quando é aberta.
+const drillReg = new Map();
+let drillSeq = 0;
+function limparDrill(escopo) { [...drillReg.keys()].forEach(k=>{ if(k.startsWith(escopo+'-')) drillReg.delete(k); }); }
+// itens(): [{data, desc, empresa, extra, valores:[texto por coluna]}]
+function drillAttrs(escopo, itens) {
+  const id = `${escopo}-${++drillSeq}`;
+  drillReg.set(id, itens);
+  return ` class="linha-abre" data-drill="${id}" tabindex="0" role="button" aria-expanded="false" title="Ver lançamentos" onclick="alternarDrill(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();alternarDrill(this);}"`;
+}
+const DRILL_SETA = '<span class="drill-seta">▸</span>';
+function alternarDrill(tr, abrir) {
+  const aberta = tr.classList.contains('aberta');
+  if(abrir===undefined) abrir = !aberta;
+  if(abrir===aberta) return;
+  tr.classList.toggle('aberta', abrir);
+  tr.setAttribute('aria-expanded', abrir);
+  if(!abrir) { while(tr.nextElementSibling?.classList.contains('linha-det')) tr.nextElementSibling.remove(); }
+  else {
+    const itens = (drillReg.get(tr.dataset.drill)||(()=>[]))().sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+    const recuo = (parseInt(tr.cells[0].style.paddingLeft)||12) + 16;
+    tr.insertAdjacentHTML('afterend', itens.map(i=>`<tr class="linha-det"><td style="padding-left:${recuo}px;"><span class="mono" style="margin-right:10px;">${i.data?i.data.split('-').reverse().slice(0,2).join('/'):'—'}</span>${blEsc(i.desc)} <span class="badge badge-${EMP_CLASS[i.empresa]||'nc'}" style="margin-left:6px;font-size:10px;">${blEsc(i.empresa||'—')}</span>${i.extra?`<span style="margin-left:8px;color:var(--text-dim);">${blEsc(i.extra)}</span>`:''}</td>${i.valores.map(v=>`<td class="mono" style="text-align:right;white-space:nowrap;">${v}</td>`).join('')}</tr>`).join(''));
+  }
+  const btn = tr.closest('.card')?.querySelector('.drill-tudo');
+  if(btn) btn.textContent = tr.closest('table').querySelector('.linha-abre:not(.aberta)') ? 'Abrir tudo' : 'Fechar tudo';
+}
+function alternarTudoDrill(btn) {
+  const linhas = [...btn.closest('.card').querySelectorAll('.linha-abre')];
+  const abrir = linhas.some(l=>!l.classList.contains('aberta'));
+  linhas.forEach(l=>alternarDrill(l, abrir));
+}
+// Título do cartão com o botão de abrir/fechar tudo
+function drillTitulo(texto) {
+  return `<div class="flex-between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap;"><div class="card-title" style="margin-bottom:0;">${texto}</div><button class="btn btn-ghost btn-sm drill-tudo" onclick="alternarTudoDrill(this)">Abrir tudo</button></div>`;
+}
+
 function renderAnalisesPage() {
   // Populate month selector from fechamentos
   const sel = document.getElementById('analises-mes-sel');
@@ -5316,6 +5362,12 @@ function renderAnalises() {
     });
     return map;
   }
+  limparDrill('an');
+  const catItem = (x, tipo) => migrarCatId(x.categoria || (tipo==='receita'?'outras_rec':'outras_desp'));
+  // Lançamentos de uma linha: filtro pela categoria e colunas vazias depois do valor
+  const abre = (tipo, filtro, vazias, mostrarCat) => drillAttrs('an', ()=>(tipo==='receita'?lr:lp).filter(x=>filtro(catItem(x,tipo)) && parseFloat(x.valor||0)!==0).map(x=>({
+    data:x.data, desc:x.desc||x.nome||'', empresa:x.empresa, extra:mostrarCat?((tipo==='receita'?CATS_RECEITA:CATS_DESPESA).find(c=>c.id===catItem(x,tipo))?.label||'Sem categoria'):'',
+    valores:[brl(parseFloat(x.valor||0)), ...Array(vazias).fill('')] })));
   const recByCat  = somarPorCat(lr, 'receita');
   const despByCat = somarPorCat(lp, 'despesa');
 
@@ -5352,8 +5404,8 @@ function renderAnalises() {
       <td style="font-weight:600;padding-left:8px;">${sinal} ${label}</td>
       <td class="mono ${cor}" style="text-align:right;font-weight:600;">${brl(grupoTotal)}</td>
       <td style="text-align:right;color:var(--text-muted);">${total>0?(grupoTotal/total*100).toFixed(1):0}%</td>
-    </tr>` + items.map(({cat,val})=>`<tr>
-      <td style="padding-left:24px;color:var(--text-muted);font-size:12px;">${cat.label}</td>
+    </tr>` + items.map(({cat,val})=>`<tr${abre(isDesp?'despesa':'receita', id=>id===cat.id, 1)}>
+      <td style="padding-left:30px;color:var(--text-muted);font-size:12px;">${DRILL_SETA}${cat.label}</td>
       <td class="mono ${cor}" style="text-align:right;font-size:12px;">${brl(val)}</td>
       <td style="text-align:right;color:var(--text-dim);font-size:12px;">${total>0?(val/total*100).toFixed(1):0}%</td>
     </tr>`).join('');
@@ -5380,8 +5432,11 @@ function renderAnalises() {
   const resultOp = lucroBruto - totalOp;
 
   // Financeiras
-  const totalFin = ['acrescimos_pagos','desc_concedidos','emprestimos','juros_pagos','taxas_marketplace','taxas_lp_alpha','taxas_lp_grac','taxas_lp_vita','taxas_pagas'].reduce((t,id)=>t+(despByCat[id]||0),0);
-  const totalInv = ['inv_banheiros','inv_bar','inv_bolinhas','inv_cobertura','inv_equip','inv_funcional','inv_moveis','inv_quadras'].reduce((t,id)=>t+(despByCat[id]||0),0);
+  const catsFin = ['acrescimos_pagos','desc_concedidos','emprestimos','juros_pagos','taxas_marketplace','taxas_lp_alpha','taxas_lp_grac','taxas_lp_vita','taxas_pagas'];
+  const totalFin = catsFin.reduce((t,id)=>t+(despByCat[id]||0),0);
+  const catsInv = ['inv_banheiros','inv_bar','inv_bolinhas','inv_cobertura','inv_equip','inv_funcional','inv_moveis','inv_quadras'];
+  const totalInv = catsInv.reduce((t,id)=>t+(despByCat[id]||0),0);
+  const ehOutras = id => ![...deducoes,...cmvCats,...catsFin,...catsInv].includes(id) && !CATS_DESPESA.some(c=>c.id===id && !excludeFromOp.includes(id));
   // Outras despesas = tudo que não entrou nas linhas acima (inclui categoria não reconhecida).
   // Outras receitas já estão na receita bruta: não somar de novo aqui.
   const totalOutras = Math.round((despTotal - totalDeduc - totalCMV - totalOp - totalFin - totalInv)*100)/100;
@@ -5394,21 +5449,22 @@ function renderAnalises() {
   const dreDesp = gruposOp.map(g=>({ label:g, cats: CATS_DESPESA.filter(c=>c.grupo===g && !excludeFromOp.includes(c.id)) })).filter(g=>g.cats.length>0);
 
   // ── BALANCETE ─────────────────────────────────────────────
-  function balRow(label, val, indent=0, bold=false) {
+  function balRow(label, val, indent=0, bold=false, attrs='') {
     if(val===0 && !bold) return '';
     const cor = val>=0?'text-green':'text-red';
     const pad = indent*20;
-    return `<tr ${bold?'style="background:var(--surface2);"':''}>
-      <td style="padding-left:${8+pad}px;${bold?'font-weight:600;':'font-size:12px;color:var(--text-muted);'}">${label}</td>
+    return `<tr ${bold?'style="background:var(--surface2);"':''}${attrs}>
+      <td style="padding-left:${8+pad+(attrs?4:0)}px;${bold?'font-weight:600;':'font-size:12px;color:var(--text-muted);'}">${attrs?DRILL_SETA:''}${label}</td>
       <td class="mono ${val<0?'text-red':''}" style="text-align:right;${bold?'font-weight:600;':''}">${val>=0?brl(val):brl(Math.abs(val))}</td>
     </tr>`;
   }
 
   function balGrupo(label, cats, mapa, prefix='') {
-    const items = cats.map(c=>({label:prefix+c.label,val:mapa[c.id]||0})).filter(x=>x.val>0);
+    const items = cats.map(c=>({id:c.id,label:prefix+c.label,val:mapa[c.id]||0})).filter(x=>x.val>0);
+    const tipo = mapa===recByCat ? 'receita' : 'despesa';
     if(!items.length) return '';
     const total = items.reduce((t,x)=>t+x.val,0);
-    return balRow(label,total,0,true) + items.map(x=>balRow(x.label,x.val,1)).join('');
+    return balRow(label,total,0,true) + items.map(x=>balRow(x.label,x.val,1,false,abre(tipo, id=>id===x.id, 0))).join('');
   }
 
   container.innerHTML = `
@@ -5434,7 +5490,7 @@ function renderAnalises() {
 
     <!-- DRE -->
     <div class="card mb-4">
-      <div class="card-title">DRE — ${mesNome(key)}${emp!=='todas'?' ('+emp+')':''}</div>
+      ${drillTitulo(`DRE — ${mesNome(key)}${emp!=='todas'?' ('+emp+')':''}`)}
       <div class="table-wrap"><table>
         <thead><tr><th>Descrição</th><th style="text-align:right;">Valor</th><th style="text-align:right;">% Rec. Bruta</th></tr></thead>
         <tbody>
@@ -5443,11 +5499,11 @@ function renderAnalises() {
           <tr style="border-top:2px solid var(--border);background:var(--surface2);"><td style="font-weight:700;">= TOTAL RECEITA BRUTA</td><td class="mono text-green" style="text-align:right;font-weight:700;">${brl(recTotal)}</td><td style="text-align:right;">100%</td></tr>
 
           <tr style="background:var(--red-dim);"><td colspan="3" style="font-weight:700;padding:10px 12px;letter-spacing:.05em;">DEDUÇÕES DA RECEITA BRUTA</td></tr>
-          ${CATS_DESPESA.filter(c=>deducoes.includes(c.id)&&(despByCat[c.id]||0)>0).map(c=>`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) ${c.label}</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(despByCat[c.id]||0)}</td><td style="text-align:right;color:var(--text-dim);font-size:12px;">${recTotal>0?((despByCat[c.id]||0)/recTotal*100).toFixed(1):0}%</td></tr>`).join('')}
+          ${CATS_DESPESA.filter(c=>deducoes.includes(c.id)&&(despByCat[c.id]||0)>0).map(c=>`<tr${abre('despesa', id=>id===c.id, 1)}><td style="padding-left:30px;color:var(--text-muted);font-size:12px;">${DRILL_SETA}(-) ${c.label}</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(despByCat[c.id]||0)}</td><td style="text-align:right;color:var(--text-dim);font-size:12px;">${recTotal>0?((despByCat[c.id]||0)/recTotal*100).toFixed(1):0}%</td></tr>`).join('')}
           <tr style="border-top:1px solid var(--border);background:var(--surface2);"><td style="font-weight:600;">= RECEITA OPERACIONAL LÍQUIDA</td><td class="mono" style="text-align:right;font-weight:600;">${brl(recLiq)}</td><td></td></tr>
 
           <tr style="background:var(--red-dim);"><td colspan="3" style="font-weight:700;padding:10px 12px;letter-spacing:.05em;">CUSTOS DAS MERCADORIAS VENDIDAS</td></tr>
-          ${CATS_DESPESA.filter(c=>cmvCats.includes(c.id)&&(despByCat[c.id]||0)>0).map(c=>`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) ${c.label}</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(despByCat[c.id]||0)}</td><td></td></tr>`).join('')}
+          ${CATS_DESPESA.filter(c=>cmvCats.includes(c.id)&&(despByCat[c.id]||0)>0).map(c=>`<tr${abre('despesa', id=>id===c.id, 1)}><td style="padding-left:30px;color:var(--text-muted);font-size:12px;">${DRILL_SETA}(-) ${c.label}</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(despByCat[c.id]||0)}</td><td></td></tr>`).join('')}
           <tr style="border-top:1px solid var(--border);background:var(--surface2);"><td style="font-weight:600;">= LUCRO BRUTO</td><td class="mono ${lucroBruto>=0?'text-green':'text-red'}" style="text-align:right;font-weight:600;">${brl(lucroBruto)}</td><td></td></tr>
 
           <tr style="background:var(--red-dim);"><td colspan="3" style="font-weight:700;padding:10px 12px;letter-spacing:.05em;">DESPESAS OPERACIONAIS</td></tr>
@@ -5455,9 +5511,9 @@ function renderAnalises() {
           <tr style="border-top:1px solid var(--border);background:var(--surface2);"><td style="font-weight:600;">= RESULTADO OPERACIONAL</td><td class="mono ${resultOp>=0?'text-green':'text-red'}" style="text-align:right;font-weight:600;">${brl(resultOp)}</td><td class="${resultOp>=0?'text-green':'text-red'}" style="text-align:right;">${recTotal>0?(resultOp/recTotal*100).toFixed(1):0}%</td></tr>
 
           <tr style="background:var(--surface2);"><td colspan="3" style="font-weight:700;padding:10px 12px;letter-spacing:.05em;">OUTRAS DESPESAS</td></tr>
-          ${(totalInv!==0)?`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) Investimentos</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalInv)}</td><td></td></tr>`:''}
-          ${(totalOutras!==0)?`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) Outras Despesas</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalOutras)}</td><td></td></tr>`:''}
-          ${(totalFin>0)?`<tr><td style="padding-left:24px;color:var(--text-muted);font-size:12px;">(-) Despesas Financeiras</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalFin)}</td><td></td></tr>`:''}
+          ${(totalInv!==0)?`<tr${abre('despesa', id=>catsInv.includes(id), 1, true)}><td style="padding-left:30px;color:var(--text-muted);font-size:12px;">${DRILL_SETA}(-) Investimentos</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalInv)}</td><td></td></tr>`:''}
+          ${(totalOutras!==0)?`<tr${abre('despesa', ehOutras, 1, true)}><td style="padding-left:30px;color:var(--text-muted);font-size:12px;">${DRILL_SETA}(-) Outras Despesas</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalOutras)}</td><td></td></tr>`:''}
+          ${(totalFin>0)?`<tr${abre('despesa', id=>catsFin.includes(id), 1, true)}><td style="padding-left:30px;color:var(--text-muted);font-size:12px;">${DRILL_SETA}(-) Despesas Financeiras</td><td class="mono text-red" style="text-align:right;font-size:12px;">${brl(totalFin)}</td><td></td></tr>`:''}
           <tr style="border-top:2px solid var(--border);background:var(--surface2);"><td style="font-weight:700;font-size:15px;">= RESULTADO LÍQUIDO DO PERÍODO</td><td class="mono ${resultFinal>=0?'text-green':'text-red'}" style="text-align:right;font-weight:700;font-size:15px;">${brl(resultFinal)}</td><td class="${resultFinal>=0?'text-green':'text-red'}" style="text-align:right;font-weight:600;">${recTotal>0?(resultFinal/recTotal*100).toFixed(1):0}%</td></tr>
         </tbody>
       </table></div>
@@ -5465,7 +5521,7 @@ function renderAnalises() {
 
     <!-- BALANCETE -->
     <div class="card mb-4">
-      <div class="card-title">Balancete — ${mesNome(key)}${emp!=='todas'?' ('+emp+')':''}</div>
+      ${drillTitulo(`Balancete — ${mesNome(key)}${emp!=='todas'?' ('+emp+')':''}`)}
       <div class="table-wrap"><table>
         <thead><tr><th>Conta</th><th style="text-align:right;">Total</th></tr></thead>
         <tbody>
@@ -5839,7 +5895,10 @@ function renderBarLoja() {
   const base = calc.sec.bruta;
 
   const th = (ultimo) => `<thead><tr><th>Conta</th>${cols.map(c=>`<th style="text-align:right;">${ambos?BL_NOMES[c]:'Valor'}</th>`).join('')}<th style="text-align:right;">${ultimo}</th></tr></thead>`;
-  const linha = (label, v, pct, o={}) => `<tr style="${o.tr||''}"><td style="${o.td||''}">${label}</td>${cols.map(c=>`<td class="mono ${o.sinal?cor(v[c]):''}" style="text-align:right;white-space:nowrap;${o.num||''}${c==='total'?'font-weight:600;':''}">${v[c]===0&&o.zero?'<span style="color:var(--text-dim);">—</span>':m(v[c])}</td>`).join('')}<td style="text-align:right;color:var(--text-muted);${o.num||''}">${pct}</td></tr>`;
+  limparDrill('bl');
+  const abre = c => drillAttrs('bl', ()=>itens.filter(i=>i.tipo===c.tipo && i.grupo===c.grupo && i.conta===c.conta && filtroCols.includes(i.destino) && i.cent!==0).map(i=>({
+    data:i.data, desc:i.desc, empresa:i.empresa, valores:[...cols.map(x=>x==='total'||x===i.destino?m(i.cent):''), ''] })));
+  const linha = (label, v, pct, o={}, conta=null) => `<tr style="${o.tr||''}"${conta?abre(conta):''}><td style="${o.td||''}">${conta?DRILL_SETA:''}${label}</td>${cols.map(c=>`<td class="mono ${o.sinal?cor(v[c]):''}" style="text-align:right;white-space:nowrap;${o.num||''}${c==='total'?'font-weight:600;':''}">${v[c]===0&&o.zero?'<span style="color:var(--text-dim);">—</span>':m(v[c])}</td>`).join('')}<td style="text-align:right;color:var(--text-muted);${o.num||''}">${pct}</td></tr>`;
   const E = {
     secao:{tr:'background:var(--surface2);border-top:1px solid var(--border);', td:'font-weight:700;', num:'font-weight:700;', zero:true},
     grupo:{td:'padding-left:22px;font-weight:600;', num:'font-weight:600;', zero:true},
@@ -5853,16 +5912,16 @@ function renderBarLoja() {
       const grupos = blAgrupar(calc, c=>c.secao===s.id, filtroCols);
       if(ib===4 && !grupos.length) return '';
       return linha(`(${s.sinal>0?'+':'−'}) ${s.titulo}`, calc.sec[s.id], blPct(calc.sec[s.id][alvo], base[alvo]), E.secao)
-        + grupos.map(g=>(grupos.length>1?linha(blEsc(g.grupo), g.v, blPct(g.v[alvo], base[alvo]), E.grupo):'')
-        + (grupos.length>1&&blUnico(g) ? '' : g.contas.map(c=>linha(blEsc(c.conta), c.v, blPct(c.v[alvo], base[alvo]), E.conta)).join(''))).join('');
+        + grupos.map(g=>(grupos.length>1?linha(blEsc(g.grupo), g.v, blPct(g.v[alvo], base[alvo]), E.grupo, blUnico(g)?g.contas[0]:null):'')
+        + (grupos.length>1&&blUnico(g) ? '' : g.contas.map(c=>linha(blEsc(c.conta), c.v, blPct(c.v[alvo], base[alvo]), E.conta, c)).join(''))).join('');
     }).join('');
     return secs + (b.sub ? linha('= '+b.sub.label, calc.sub[b.sub.id], blPct(calc.sub[b.sub.id][alvo], base[alvo]), E.sub) : '');
   }).join('');
 
   // Balancete
   const balLado = (tipo, tot, nome) => linha(nome, tot, '100%', E.secao).replace('100%', tot[alvo]?'100%':'—')
-    + blAgrupar(calc, c=>c.tipo===tipo, filtroCols).map(g=>linha(blEsc(g.grupo), g.v, blPct(g.v[alvo], tot[alvo]), E.grupo)
-    + (blUnico(g) ? '' : g.contas.map(c=>linha(blEsc(c.conta), c.v, blPct(c.v[alvo], tot[alvo]), E.conta)).join(''))).join('');
+    + blAgrupar(calc, c=>c.tipo===tipo, filtroCols).map(g=>linha(blEsc(g.grupo), g.v, blPct(g.v[alvo], tot[alvo]), E.grupo, blUnico(g)?g.contas[0]:null)
+    + (blUnico(g) ? '' : g.contas.map(c=>linha(blEsc(c.conta), c.v, blPct(c.v[alvo], tot[alvo]), E.conta, c)).join(''))).join('');
   const bal = balLado('receita', calc.rec, 'Receitas') + balLado('despesa', calc.desp, 'Despesas')
     + linha('Resultado (receitas − despesas)', calc.res, '', E.sub);
 
@@ -5892,8 +5951,8 @@ function renderBarLoja() {
       <div class="card"><div class="card-title">${ambos?'Bar x Loja no mês':'Despesas por grupo'}</div><div style="position:relative;height:240px;"><canvas id="bl-chart-1"></canvas></div></div>
       <div class="card"><div class="card-title">Resultado por mês</div><div style="position:relative;height:240px;"><canvas id="bl-chart-2"></canvas></div></div>
     </div>
-    <div class="card mb-4"><div class="card-title">DRE — ${titulo}</div><div class="table-wrap"><table>${th('% Rec. bruta')}<tbody>${dre}</tbody></table></div></div>
-    <div class="card mb-4"><div class="card-title">Balancete — ${titulo}</div><div class="table-wrap"><table>${th('% do total')}<tbody>${bal}</tbody></table></div></div>
+    <div class="card mb-4">${drillTitulo(`DRE — ${titulo}`)}<div class="table-wrap"><table>${th('% Rec. bruta')}<tbody>${dre}</tbody></table></div></div>
+    <div class="card mb-4">${drillTitulo(`Balancete — ${titulo}`)}<div class="table-wrap"><table>${th('% do total')}<tbody>${bal}</tbody></table></div></div>
     ${ambos?`<div class="card mb-4"><div class="card-title">Conferência com a Vita Comércio</div><div class="table-wrap"><table>
       <thead><tr><th></th><th style="text-align:right;">Receitas</th><th style="text-align:right;">Despesas</th><th style="text-align:right;">Resultado</th></tr></thead><tbody>
       ${lConf('Total da Vita Comércio no mês','comercio',1)}
@@ -6084,7 +6143,7 @@ function blMontarExcel(key) {
   const L = n => { let s=''; while(n>0){ s=String.fromCharCode(65+(n-1)%26)+s; n=Math.floor((n-1)/26); } return s; };
   const wb = new ExcelJS.Workbook(); wb.creator='VitaFinanceiro'; wb.created=new Date(); wb.calcProperties={fullCalcOnLoad:true};
   const aba = (nome, cor, opt={}) => wb.addWorksheet(nome, {properties:{tabColor:{argb:cor}}, views:[{showGridLines:false, ...(opt.view||{})}],
-    pageSetup:{paperSize:9, orientation:opt.ori||'portrait', fitToPage:true, fitToWidth:1, fitToHeight:opt.alt||0, horizontalCentered:true, margins:{left:.4,right:.4,top:.5,bottom:.5,header:.2,footer:.2}}, headerFooter:{oddFooter:'&L&8Vita Group&R&8Página &P de &N'}});
+    pageSetup:{paperSize:9, orientation:opt.ori||'portrait', fitToPage:true, fitToWidth:1, fitToHeight:0, horizontalCentered:true, margins:{left:.4,right:.4,top:.5,bottom:.5,header:.2,footer:.2}}, headerFooter:{oddFooter:'&L&8Vita Group&R&8Página &P de &N'}});
   const num = (cel, formula, cent, fmt=MOEDA, div=100) => { cel.value={formula, result:div?cent/div:cent}; cel.numFmt=fmt; cel.alignment={horizontal:'right',vertical:'middle'}; };
   const faixa = (ws, titulo, sub, ate) => {
     for(let c=1;c<=ate;c++){ ws.getCell(1,c).fill=fill(AZUL); ws.getCell(2,c).fill=fill(AZUL); ws.getCell(3,c).fill=fill(OURO); }
@@ -6095,8 +6154,8 @@ function blMontarExcel(key) {
   const periodo = `Vita Group  |  ${mes}${aberto?' (mês em aberto, valores parciais)':''}`;
 
   // Cria na ordem em que aparecem
-  const wsR = aba('Resumo', OURO, {ori:'landscape'}), wsD = aba('DRE', AZUL, {alt:1, view:{state:'frozen',xSplit:2,ySplit:5}}), wsB = aba('Balancete', AZUL, {alt:1, view:{state:'frozen',xSplit:2,ySplit:5}});
-  const wsBar = aba('Bar', COR.bar, {alt:1}), wsLoja = aba('Loja', COR.loja, {alt:1}), wsL = aba('Lançamentos', COR.comum, {ori:'landscape', view:{state:'frozen',ySplit:5}});
+  const wsR = aba('Resumo', OURO, {ori:'landscape'}), wsD = aba('DRE', AZUL, {view:{state:'frozen',xSplit:2,ySplit:5}}), wsB = aba('Balancete', AZUL, {view:{state:'frozen',xSplit:2,ySplit:5}});
+  const wsBar = aba('Bar', COR.bar), wsLoja = aba('Loja', COR.loja), wsL = aba('Lançamentos', COR.comum, {ori:'landscape', view:{state:'frozen',ySplit:5}});
 
   // ── Lançamentos (base de todas as fórmulas) ──
   const lanc = itens.filter(i=>i.destino!=='fora' || i.empresa==='Comércio').sort((a,b)=>a.tipo===b.tipo ? a.data.localeCompare(b.data) : (a.tipo==='receita'?-1:1));
@@ -6145,6 +6204,33 @@ function blMontarExcel(key) {
     });
   };
 
+  // Lançamentos que compõem a conta: linhas agrupadas e fechadas, abrem no [+] ao lado da conta.
+  // Os valores leem a aba Lançamentos, então acompanham mudanças em "Vai para".
+  const porConta = new Map();
+  lanc.forEach((i,n)=>{ const k=`${i.tipo}|${i.grupo}|${i.conta}`; if(!porConta.has(k)) porConta.set(k,[]); porConta.get(k).push({i, rl:INI+n}); });
+  const VAZIO = '"R$ "#,##0.00;[Red]"-R$ "#,##0.00;""';
+  function detalhar(ws, r, conta, cols) {
+    const dir=cols.filter(c=>c.id!=='total');
+    const lista=(porConta.get(`${conta.tipo}|${conta.grupo}|${conta.conta}`)||[]).filter(x=>dir.some(c=>c.id===x.i.destino));
+    if(!lista.length) return r;
+    Object.defineProperty(ws.getRow(r-1), 'collapsed', {value:true});
+    lista.forEach(({i,rl})=>{
+      const row=ws.getRow(r); row.height=15; row.outlineLevel=1; row.hidden=true;
+      Object.defineProperty(row, 'collapsed', {value:false});
+      for(let c=2;c<=cols.fim;c++){ const x=row.getCell(c); x.fill=fill('FFFAF9F7'); x.font=fonte({size:9,color:{argb:SUAVE}}); x.border={bottom:{style:'hair',color:{argb:LINHA}}}; }
+      const b=row.getCell(2), dia=i.data?i.data.split('-').reverse().slice(0,2).join('/')+'  ':'';
+      b.value=dia+i.desc+(i.empresa!=='Comércio'?`  (${i.empresa})`:''); b.alignment={horizontal:'left',vertical:'middle',indent:5};
+      cols.forEach(c=>num(row.getCell(c.v), c.id==='total' ? dir.map(d=>L(d.v)+r).join('+') : `IF('Lançamentos'!$H$${rl}="${BL_NOMES[c.id]}",'Lançamentos'!$I$${rl},0)`, c.id==='total'||c.id===i.destino?i.cent:0, VAZIO));
+      r++;
+    });
+    return r;
+  }
+  const comDetalhe = ws => { ws.properties.outlineLevelRow=1; ws.properties.outlineProperties={summaryBelow:false}; ws.pageSetup.printTitlesRow='1:3';
+    // Com agrupamento, o ExcelJS grava fitToPage fora da ordem que o Excel exige: usar escala calculada pela largura
+    let larg=0; for(let k=1;k<=ws.columnCount;k++) larg+=ws.getColumn(k).width||9;
+    ws.pageSetup.fitToPage=false; ws.pageSetup.scale=Math.min(100, Math.floor(100*92/larg));
+    const c=ws.getCell('B4'); c.value='Clique no [+] à esquerda para ver os lançamentos. Os botões 1 e 2 no topo fecham e abrem tudo.'; c.font=fonte({size:9,italic:true,color:{argb:SUAVE}}); c.alignment={vertical:'middle'}; ws.getRow(4).height=18; };
+
   function escreverDRE(ws, r, ids) {
     const cols=colunas(ids), dir=ids.filter(x=>x!=='total'), pos={};
     cabecalho(ws, r++, cols, 'Demonstração do resultado', '% rec. bruta');
@@ -6157,12 +6243,12 @@ function blMontarExcel(key) {
         if(ib===4 && !grupos.length) return;
         const rs=r++, filhos=[];
         grupos.forEach(g=>{
-          if(grupos.length>1 && blUnico(g)) { const ru=r++; escrever(ws, ru, g.grupo, 'grupo', cols, k=>soma(g.contas[0].tipo,g.grupo,`$B${ru}`,k.id), g.v, pct); filhos.push(k=>L(k.v)+ru); return; }
-          const rg = grupos.length>1 ? r++ : null, i0=r;
-          g.contas.forEach(c=>{ const rc=r++; escrever(ws, rc, c.conta, 'conta', cols, k=>soma(c.tipo,c.grupo,`$B${rc}`,k.id), c.v, pct); });
-          const fim=r-1;
-          if(rg) { escrever(ws, rg, g.grupo, 'grupo', cols, k=>`SUM(${L(k.v)}${i0}:${L(k.v)}${fim})`, g.v, pct); filhos.push(k=>L(k.v)+rg); }
-          else filhos.push(k=>`SUM(${L(k.v)}${i0}:${L(k.v)}${fim})`);
+          if(grupos.length>1 && blUnico(g)) { const ru=r++; escrever(ws, ru, g.grupo, 'grupo', cols, k=>soma(g.contas[0].tipo,g.grupo,`$B${ru}`,k.id), g.v, pct); filhos.push(k=>L(k.v)+ru); r=detalhar(ws, r, g.contas[0], cols); return; }
+          const rg = grupos.length>1 ? r++ : null, rcs=[];
+          g.contas.forEach(c=>{ const rc=r++; escrever(ws, rc, c.conta, 'conta', cols, k=>soma(c.tipo,c.grupo,`$B${rc}`,k.id), c.v, pct); rcs.push(rc); r=detalhar(ws, r, c, cols); });
+          const somaContas = k => rcs.map(x=>L(k.v)+x).join('+');
+          if(rg) { escrever(ws, rg, g.grupo, 'grupo', cols, somaContas, g.v, pct); filhos.push(k=>L(k.v)+rg); }
+          else filhos.push(somaContas);
         });
         escrever(ws, rs, `(${s.sinal>0?'+':'−'}) ${s.titulo}`, 'secao', cols, k=>filhos.length?filhos.map(f=>f(k)).join('+'):'0', calc.sec[s.id], pct);
         partes.push([s.sinal, rs]); pos[s.id]=rs;
@@ -6182,10 +6268,10 @@ function blMontarExcel(key) {
     [['receita','Receitas',calc.rec],['despesa','Despesas',calc.desp]].forEach(([tipo,nome,tot])=>{
       const rt=r++, gs=[], pct=c=>[`${L(c.v)}$${rt}`, tot[c.id]];
       blAgrupar(calc, c=>c.tipo===tipo, dir).forEach(g=>{
-        const rg=r++, i0=r;
-        if(blUnico(g)) { escrever(ws, rg, g.grupo, 'grupo', cols, k=>soma(tipo,g.grupo,`$B${rg}`,k.id), g.v, pct); gs.push(rg); return; }
-        g.contas.forEach(c=>{ const rc=r++; escrever(ws, rc, c.conta, 'conta', cols, k=>soma(tipo,c.grupo,`$B${rc}`,k.id), c.v, pct); });
-        escrever(ws, rg, g.grupo, 'grupo', cols, k=>`SUM(${L(k.v)}${i0}:${L(k.v)}${r-1})`, g.v, pct); gs.push(rg);
+        const rg=r++, rcs=[];
+        if(blUnico(g)) { escrever(ws, rg, g.grupo, 'grupo', cols, k=>soma(tipo,g.grupo,`$B${rg}`,k.id), g.v, pct); gs.push(rg); r=detalhar(ws, r, g.contas[0], cols); return; }
+        g.contas.forEach(c=>{ const rc=r++; escrever(ws, rc, c.conta, 'conta', cols, k=>soma(tipo,c.grupo,`$B${rc}`,k.id), c.v, pct); rcs.push(rc); r=detalhar(ws, r, c, cols); });
+        escrever(ws, rg, g.grupo, 'grupo', cols, k=>rcs.map(x=>L(k.v)+x).join('+'), g.v, pct); gs.push(rg);
       });
       escrever(ws, rt, nome, 'secao', cols, k=>gs.length?gs.map(x=>L(k.v)+x).join('+'):'0', tot, pct); pos[tipo]=rt;
     });
@@ -6213,6 +6299,8 @@ function blMontarExcel(key) {
     confere(ws, y.prox+1, `C${y.pos.res}`, `"${BL_NOMES[id]}"`);
     if(calc.rec.comum||calc.desp.comum) nota(ws, y.prox+2, `Não inclui os valores comuns: ${brl(calc.rec.comum/100)} em receitas e ${brl(calc.desp.comum/100)} em despesas.`, VERM);
   });
+
+  [wsD,wsB,wsBar,wsLoja].forEach(comDetalhe);
 
   // ── Resumo ──
   [2,24,20,3,24,20,3,24,20,2].forEach((w,i)=>{ wsR.getColumn(i+1).width=w; });
