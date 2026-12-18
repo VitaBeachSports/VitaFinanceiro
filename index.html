@@ -388,7 +388,7 @@
     </div>
     <div class="topbar-right">
       <span id="autosave-badge">✓ Salvo</span>
-      <span style="font-size:9px;color:var(--text-dim);" title="Versão do código carregado">v20261218-1100</span>
+      <span style="font-size:9px;color:var(--text-dim);" title="Versão do código carregado">v20261218-1400</span>
       <span id="sb-status" title="Status Supabase" style="font-size:11px;padding:3px 8px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);color:var(--text-muted);">⬤ —</span>
       <button class="btn btn-ghost btn-sm" onclick="abrirSearch()" title="Busca rápida (Ctrl+K)">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -4823,9 +4823,60 @@ function processarRealizados() {
   parsearRealizados(texto);
 }
 
+// ── Formato de movimento de caixa: Data | Cliente/Fornecedor | Histórico | Categoria | Entrada | Saída ──
+const CX_APELIDOS = { 'interclubes':'desp_torneios' }; // nomes do relatório sem categoria igual no app
+function cxNorm(t) { return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
+
+// Devolve as posições das colunas, ou null se o texto não for deste formato
+function cxDetectar(linhas) {
+  for(let i=0;i<Math.min(10,linhas.length);i++) {
+    const h = linhas[i].split('\t').map(cxNorm), p = n => h.indexOf(n);
+    if(p('data')>=0 && p('historico')>=0 && p('categoria')>=0 && p('saida')>=0)
+      return {inicio:i+1, data:p('data'), nome:h.findIndex(x=>x.includes('fornecedor')), hist:p('historico'), cat:p('categoria'), entrada:p('entrada'), saida:p('saida')};
+  }
+  // Colado sem o cabeçalho: a linha começa pela data (nos relatórios do Bling, começa pelo fornecedor)
+  const c = (linhas[0]||'').split('\t');
+  return (c.length>=5 && c.length<=6 && parseDateBR(c[0]) && !parseDateBR(c[3])) ? {inicio:0, data:0, nome:1, hist:2, cat:3, entrada:4, saida:5} : null;
+}
+
+function cxParsearPagos(linhas, cols) {
+  const rows = [], cent = v => Math.round(v*100);
+  let entradas = 0, naoLidas = 0, totalRelatorio = null;
+  linhas.slice(cols.inicio).forEach(l=>{
+    const c = l.split('\t').map(x=>x.trim());
+    if(/^tota(l|is)\b/.test(cxNorm(c[0]))) { totalRelatorio = parseBRL(c[c.length-1]); return; }
+    const data = parseDateBR(c[cols.data]), saida = parseBRL(c[cols.saida]||''), entrada = cols.entrada>=0 ? parseBRL(c[cols.entrada]||'') : 0;
+    if(data && !saida && entrada) { entradas++; return; }
+    if(!data || isNaN(new Date(data)) || saida<=0) { naoLidas++; return; }
+    const nome = (cols.nome>=0 && c[cols.nome]) || '', hist = c[cols.hist]||'', nomeCat = c[cols.cat]||'', k = cxNorm(nomeCat);
+    const cat = k ? (CATS_DESPESA.find(x=>cxNorm(x.label)===k)?.id || CX_APELIDOS[k] || '') : '';
+    rows.push({nome, desc:hist||nome||nomeCat, data, valor:saida, empresa:detectarEmpresa(nome+' '+hist), tipo:'pago', liquidacao:data,
+      categoria:cat, catDoArquivo:true, catNaoReconhecida:cat?'':(nomeCat||'sem categoria')});
+  });
+  const soma = rows.reduce((t,r)=>t+cent(r.valor),0), avisos = [];
+  if(totalRelatorio!==null) avisos.push(soma===cent(totalRelatorio)
+    ? {ok:true,  txt:`Confere com o total do relatório (${brl(totalRelatorio)})`}
+    : {ok:false, txt:`Não bate com o total do relatório: ${brl(totalRelatorio)}. Diferença de ${brl(Math.abs(soma-cent(totalRelatorio))/100)}`});
+  if(naoLidas) avisos.push({ok:false, txt:`${naoLidas} linha(s) não lida(s), sem data ou sem valor de saída válido`});
+  if(entradas) avisos.push({ok:false, txt:`${entradas} linha(s) de entrada ignorada(s), aqui entram só os pagos`});
+  const semCat = rows.filter(r=>!r.categoria).length;
+  if(semCat) avisos.push({ok:false, txt:`${semCat} lançamento(s) para você escolher a categoria`});
+  return {rows, avisos};
+}
+
 function parsearRealizados(texto) {
   const linhas = texto.split('\n').map(l=>l.trim()).filter(l=>l);
   const rows = [];
+
+  const cx = realizadoTipo==='pago' ? cxDetectar(linhas) : null;
+  if(cx) {
+    const r = cxParsearPagos(linhas, cx);
+    if(!r.rows.length) { toast(r.avisos.some(a=>/entrada/.test(a.txt)) ? 'Esse relatório só tem entradas. Não há pagos para importar.' : 'Nenhum pagamento encontrado. Verifique o formato.','warning',6000); return; }
+    realizadoRows = r.rows;
+    exibirPreviewRealizado(r.rows);
+    document.getElementById('realizado-count-label').insertAdjacentHTML('beforeend', r.avisos.map(a=>`<div style="margin-top:6px;font-size:12px;color:var(--${a.ok?'green':'yellow'});">${a.ok?'✓':'⚠'} ${a.txt}</div>`).join(''));
+    return;
+  }
 
   if(realizadoTipo === 'pago') {
     // Columns: Fornecedor | Histórico | Nro.doc | Vencimento | Liquidação | Situação | Pago
@@ -4945,7 +4996,7 @@ function exibirPreviewRealizado(rows) {
   const empOptions = [...EMPRESAS,'—'].map(e=>`<option value="${e}">${e}</option>`).join('');
   // Auto-detect categoria for each row
   rows.forEach(r=>{
-    if(!r.categoria) r.categoria = detectarCategoria(r.tipo==='pago'?'despesa':'receita', r.desc+' '+(r.nome||''));
+    if(!r.categoria && !r.catDoArquivo) r.categoria = detectarCategoria(r.tipo==='pago'?'despesa':'receita', r.desc+' '+(r.nome||''));
     if(!r.subcat && r.empresa==='Comércio') r.subcat = detectarSubcat(r.desc+' '+(r.nome||''), r.empresa);
   });
 
@@ -4981,7 +5032,7 @@ function exibirPreviewRealizado(rows) {
         <td style="white-space:nowrap;">${formatDate(r.data)}</td>
         <td class="mono ${r.tipo==='pago'?'text-red':'text-green'}" style="white-space:nowrap;">${brl(r.valor)}</td>
         <td><select class="realizado-emp-sel" data-idx="${i}" onchange="toggleSubcatRealizadoRow(this)" style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:3px 6px;color:var(--text);font-size:11px;">${empOptions}</select></td>
-        <td><select class="realizado-cat-sel" data-idx="${i}" style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:3px 6px;color:var(--text);font-size:11px;max-width:180px;">${buildCatOptions(r.tipo==='pago'?'despesa':'receita', r.categoria)}</select></td>
+        <td><select class="realizado-cat-sel" data-idx="${i}" style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:3px 6px;color:var(--text);font-size:11px;max-width:180px;">${buildCatOptions(r.tipo==='pago'?'despesa':'receita', r.categoria)}</select>${r.catNaoReconhecida?`<div style="font-size:11px;color:var(--yellow);margin-top:3px;">⚠ No relatório: ${blEsc(r.catNaoReconhecida)}</div>`:''}</td>
         <td class="subcat-cell" data-idx="${i}">${r.empresa==='Comércio'?`<select class="realizado-subcat-sel" data-idx="${i}" style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:3px 6px;color:var(--text);font-size:11px;"><option value="">—</option><option value="bar" ${r.subcat==='bar'?'selected':''}>Bar</option><option value="loja" ${r.subcat==='loja'?'selected':''}>Loja</option></select>`:'—'}</td>
       </tr>`).join('')}</tbody>
     </table>`;
