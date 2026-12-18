@@ -388,7 +388,7 @@
     </div>
     <div class="topbar-right">
       <span id="autosave-badge">✓ Salvo</span>
-      <span style="font-size:9px;color:var(--text-dim);" title="Versão do código carregado">v20261216-0830</span>
+      <span style="font-size:9px;color:var(--text-dim);" title="Versão do código carregado">v20261218-1100</span>
       <span id="sb-status" title="Status Supabase" style="font-size:11px;padding:3px 8px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);color:var(--text-muted);">⬤ —</span>
       <button class="btn btn-ghost btn-sm" onclick="abrirSearch()" title="Busca rápida (Ctrl+K)">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -681,7 +681,7 @@
           </button>
           <button class="btn btn-primary btn-sm" onclick="abrirModalRealizadoManual()">+ Manual</button>
           <button class="btn btn-ghost btn-sm" onclick="reclassificarAutomaticamente()">🪄 Reclassificar</button>
-          <button class="btn btn-danger btn-sm" onclick="limparRealizados()">Limpar</button>
+          <button class="btn btn-danger btn-sm" onclick="abrirModalLimparRealizados()">Limpar...</button>
         </div>
       </div>
 
@@ -2175,6 +2175,10 @@ function loadFromLocalStorage() {
 }
 // Keep loadFromStorage as alias
 function loadFromStorage() { loadFromLocalStorage(); }
+// Guarda as gravações em andamento, para uma limpeza só apagar depois que elas terminarem
+let _syncPendente = Promise.resolve();
+function registrarSync(p) { _syncPendente = Promise.allSettled([_syncPendente, p]); return p; }
+
 function saveToStorage() {
   // Save to localStorage for immediate feedback
   localStorage.setItem('vita_fc_state', JSON.stringify({saldos:STATE.saldos,pagar:STATE.pagar,receber:STATE.receber,estimativas:STATE.estimativas,realizados:STATE.realizados}));
@@ -2182,12 +2186,12 @@ function saveToStorage() {
   // Async sync to Supabase (non-blocking)
   if(AUTH.session) {
     atualizarStatusConexao('syncing');
-    syncToSupabase().then(()=>atualizarStatusConexao('online')).catch(e=>{console.error('Save error:',e);atualizarStatusConexao('offline');});
+    registrarSync(syncToSupabase()).then(()=>atualizarStatusConexao('online')).catch(e=>{console.error('Save error:',e);atualizarStatusConexao('offline');});
   }
 }
 function saveFechamentos() {
   localStorage.setItem('vita_fc_fechamentos', JSON.stringify(STATE.fechamentos));
-  if(AUTH.session) syncToSupabase().catch(e=>console.error('Save fechamentos error:',e));
+  if(AUTH.session) registrarSync(syncToSupabase()).catch(e=>console.error('Save fechamentos error:',e));
 }
 
 // ════════════════════════════════════════
@@ -5226,16 +5230,172 @@ function excluirRealizado(id) {
   if(AUTH.session) sbDelete('vita_realizados', id).catch(e=>{console.error('Erro ao excluir no Supabase:',e); toast('⚠ Excluído localmente, mas falhou ao remover do servidor.','warning');});
 }
 
-function limparRealizados() {
-  if(!confirm('Limpar todos os realizados?')) return;
-  const idsParaExcluir = STATE.realizados.map(r=>r.id);
-  STATE.realizados=[]; saveToStorage(); renderRealizados();
-  if(AUTH.session && idsParaExcluir.length) {
-    atualizarStatusConexao('syncing');
-    sbDeleteMany('vita_realizados', idsParaExcluir)
-      .then(()=>atualizarStatusConexao('online'))
-      .catch(e=>{console.error('Erro ao limpar no Supabase:',e); toast('⚠ Limpo localmente, mas houve falha ao remover do servidor.','warning'); atualizarStatusConexao('offline');});
+// ── Limpeza personalizada ─────────────────────────────────
+// Mexe só em STATE.realizados. Fechamentos, contas a pagar/receber e saldos não são alterados.
+let lzTipo = null;          // pago | recebido | todos
+let lzEmpresas = new Set();
+
+function abrirModalLimparRealizados() {
+  if(IS_VIEW_MODE || PERMS['realizados']?.editar===false) { toast('Você não tem permissão para editar.','warning'); return; }
+  if(!STATE.realizados.length) { toast('Não há lançamentos realizados para limpar.','info'); return; }
+  lzTipo = null;
+  const empresas = [...new Set([...EMPRESAS, ...STATE.realizados.map(r=>r.empresa||'Sem empresa')])];
+  lzEmpresas = new Set(empresas);
+  const meses = [...new Set(STATE.realizados.map(r=>(r.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
+  const semData = STATE.realizados.some(r=>!r.data);
+  const temFiltro = realizadosTipoFiltro!=='todos' || realizadosEmpFiltro!=='todas' || ['busca','data-de','data-ate','valor','categoria'].some(c=>document.getElementById('real-f-'+c)?.value);
+  document.getElementById('modal-limpar-realizados')?.remove();
+  const b = document.createElement('div');
+  b.className='modal-backdrop'; b.id='modal-limpar-realizados';
+  const rot = t => `<label class="form-label">${t}</label>`;
+  b.innerHTML = `<div class="modal" style="max-width:820px;">
+    <div class="flex-between" style="gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+      <div class="modal-title" style="margin-bottom:0;">Limpar lançamentos realizados</div>
+      ${temFiltro?'<button class="btn btn-ghost btn-sm" onclick="lzUsarFiltrosDaTela()">Usar os filtros da tela</button>':''}
+    </div>
+    <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">Escolha o que quer apagar e confira a lista antes. Meses já fechados não mudam.</p>
+    <div class="form-group">${rot('O que limpar')}
+      <div class="chip-tabs" id="lz-tipo" style="margin-bottom:0;">
+        <div class="chip" data-v="recebido" onclick="lzSetTipo('recebido')">Só receitas</div>
+        <div class="chip" data-v="pago" onclick="lzSetTipo('pago')">Só despesas</div>
+        <div class="chip" data-v="todos" onclick="lzSetTipo('todos')">Receitas e despesas</div>
+      </div></div>
+    <div class="form-group">${rot('Empresas')}
+      <div class="chip-tabs" id="lz-emp" style="margin-bottom:0;">${empresas.map(e=>`<div class="chip active" data-v="${blEsc(e)}" onclick="lzToggleEmpresa(this)">${blEsc(e)}</div>`).join('')}</div></div>
+    <div class="grid-2" style="gap:12px;">
+      <div class="form-group">${rot('Período')}
+        <select class="form-select" id="lz-periodo" onchange="lzAtualizar()"><option value="">Todos os meses</option>${meses.map(m=>`<option value="${m}">${mesNome(m.replace('-','_'))}</option>`).join('')}<option value="datas">Escolher datas</option>${semData?'<option value="semdata">Sem data</option>':''}</select></div>
+      <div class="form-group">${rot('Categoria')}<select class="form-select" id="lz-cat" onchange="lzAtualizar()"></select></div>
+    </div>
+    <div class="grid-2" id="lz-datas" style="gap:12px;display:none;">
+      <div class="form-group">${rot('De')}<input class="form-input" type="date" id="lz-de" onchange="lzAtualizar()"></div>
+      <div class="form-group">${rot('Até')}<input class="form-input" type="date" id="lz-ate" onchange="lzAtualizar()"></div>
+    </div>
+    <div class="grid-2" style="gap:12px;">
+      <div class="form-group">${rot('Descrição contém (opcional)')}<input class="form-input" id="lz-busca" placeholder="Ex.: nome do cliente ou fornecedor" oninput="lzAtualizar()"></div>
+      <div class="form-group">${rot('Valor exato (opcional)')}<input class="form-input" id="lz-valor" placeholder="0,00" oninput="lzAtualizar()"></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer;margin-bottom:16px;"><input type="checkbox" id="lz-dup" onchange="lzAtualizar()" style="margin-top:2px;"><span>Só os duplicados, mantendo um de cada<br><span style="color:var(--text-muted);font-size:12px;">Mesmo tipo, empresa, descrição, data e valor. Confira a lista: dois pagamentos iguais no mesmo dia podem ser reais.</span></span></label>
+    <div id="lz-previa"></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer;margin-top:14px;"><input type="checkbox" id="lz-backup" checked><span>Baixar um backup completo antes de limpar</span></label>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-limpar-realizados').remove()">Cancelar</button>
+      <button class="btn btn-danger" id="lz-btn" onclick="limparRealizados()" disabled>Limpar</button>
+    </div>
+  </div>`;
+  document.body.appendChild(b);
+  lzAtualizar();
+}
+
+function lzSetTipo(t) {
+  lzTipo = t;
+  document.querySelectorAll('#lz-tipo .chip').forEach(c=>c.classList.toggle('active', c.dataset.v===t));
+  lzAtualizar();
+}
+function lzToggleEmpresa(chip) {
+  const e = chip.dataset.v;
+  if(lzEmpresas.has(e)) lzEmpresas.delete(e); else lzEmpresas.add(e);
+  chip.classList.toggle('active', lzEmpresas.has(e));
+  lzAtualizar();
+}
+function lzUsarFiltrosDaTela() {
+  const val = c => document.getElementById('real-f-'+c)?.value || '';
+  lzEmpresas = new Set();
+  document.querySelectorAll('#lz-emp .chip').forEach(c=>{ const on=realizadosEmpFiltro==='todas'||c.dataset.v===realizadosEmpFiltro; if(on) lzEmpresas.add(c.dataset.v); c.classList.toggle('active', on); });
+  document.getElementById('lz-periodo').value = (val('data-de')||val('data-ate')) ? 'datas' : '';
+  document.getElementById('lz-de').value = val('data-de');
+  document.getElementById('lz-ate').value = val('data-ate');
+  document.getElementById('lz-busca').value = val('busca');
+  document.getElementById('lz-valor').value = val('valor');
+  lzSetTipo(realizadosTipoFiltro);
+  const cat = document.getElementById('lz-cat');
+  if(val('categoria')) {
+    if(![...cat.options].some(o=>o.value===val('categoria'))) cat.add(new Option('Categoria filtrada na tela (sem lançamentos)', val('categoria')));
+    cat.value = val('categoria');
   }
+  lzAtualizar();
+}
+
+function lzCategoria(r) { return (r.tipo==='pago'?CATS_DESPESA:CATS_RECEITA).find(c=>c.id===r.categoria) || null; }
+function lzDoTipo() { return lzTipo ? STATE.realizados.filter(r=>lzTipo==='todos'||r.tipo===lzTipo) : []; }
+
+function lzSelecionados() {
+  const v = id => document.getElementById(id).value.trim();
+  const per = v('lz-periodo'), de = v('lz-de'), ate = v('lz-ate'), cat = v('lz-cat'), busca = v('lz-busca').toLowerCase();
+  const valor = v('lz-valor') ? Math.round(parseFloat(v('lz-valor').replace(/\./g,'').replace(',','.'))*100) : null;
+  const cent = r => Math.round(parseFloat(r.valor||0)*100);
+  let l = lzDoTipo().filter(r=>lzEmpresas.has(r.empresa||'Sem empresa'));
+  if(per==='semdata') l = l.filter(r=>!r.data);
+  else if(per==='datas') l = (de||ate) ? l.filter(r=>r.data && (!de||r.data>=de) && (!ate||r.data<=ate)) : [];
+  else if(per) l = l.filter(r=>(r.data||'').startsWith(per));
+  if(cat==='__sem') l = l.filter(r=>!lzCategoria(r));
+  else if(cat) l = l.filter(r=>r.categoria===cat);
+  if(busca) l = l.filter(r=>(r.desc||'').toLowerCase().includes(busca));
+  if(valor!==null) l = Number.isNaN(valor) ? [] : l.filter(r=>cent(r)===valor);
+  if(document.getElementById('lz-dup').checked) {
+    const grupos = new Map();
+    l.forEach(r=>{ const k=[r.tipo,r.empresa,(r.desc||'').trim().toLowerCase(),r.data,cent(r)].join('|'); if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(r); });
+    // Mantém de preferência o que já tem categoria
+    l = [...grupos.values()].flatMap(g=>{ const fica=g.find(lzCategoria)||g[0]; return g.filter(r=>r!==fica); });
+  }
+  return l;
+}
+
+function lzAtualizar() {
+  document.getElementById('lz-datas').style.display = document.getElementById('lz-periodo').value==='datas' ? '' : 'none';
+  // Só as categorias que existem nos lançamentos do tipo escolhido
+  const sel = document.getElementById('lz-cat'), atual = sel.value, doTipo = lzDoTipo(), grupos = {};
+  doTipo.forEach(r=>{ const c=lzCategoria(r); if(c) (grupos[c.grupo] ||= new Map()).set(c.id, c.label); });
+  const extra = [...sel.options].find(o=>o.value===atual);
+  sel.innerHTML = '<option value="">Todas</option>' + (doTipo.some(r=>!lzCategoria(r))?'<option value="__sem">Sem categoria</option>':'')
+    + Object.keys(grupos).sort().map(g=>`<optgroup label="${blEsc(g)}">${[...grupos[g]].map(([id,l])=>`<option value="${blEsc(id)}">${blEsc(l)}</option>`).join('')}</optgroup>`).join('');
+  if(atual && ![...sel.options].some(o=>o.value===atual)) sel.add(new Option(extra?.textContent||atual, atual));
+  sel.value = atual;
+
+  const btn = document.getElementById('lz-btn'), el = document.getElementById('lz-previa');
+  if(!lzTipo) { btn.disabled=true; btn.textContent='Limpar'; el.innerHTML='<div class="alert alert-yellow" style="margin-bottom:0;"><span>Escolha se quer limpar receitas, despesas ou as duas.</span></div>'; return; }
+  const l = lzSelecionados(), n = l.length, MAX = 200;
+  const soma = t => l.filter(r=>r.tipo===t).reduce((s,r)=>s+Math.round(parseFloat(r.valor||0)*100),0)/100, qtd = t => l.filter(r=>r.tipo===t).length;
+  btn.disabled = !n;
+  btn.textContent = n ? `Limpar ${n} lançamento${n>1?'s':''}` : 'Nada para limpar';
+  el.innerHTML = `<div style="border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;">
+    <div style="display:flex;gap:18px;flex-wrap:wrap;padding:12px 14px;background:var(--surface2);font-size:13px;">
+      <span><strong>Será apagado:</strong></span>
+      <span>${qtd('recebido')} receita(s) <span class="mono text-green">${brl(soma('recebido'))}</span></span>
+      <span>${qtd('pago')} despesa(s) <span class="mono text-red">${brl(soma('pago'))}</span></span>
+      <span style="margin-left:auto;color:var(--text-muted);">Ficam ${STATE.realizados.length-n} na lista</span>
+    </div>
+    ${n?`<div style="max-height:220px;overflow:auto;"><table><tbody>${[...l].sort((a,b)=>(a.data||'').localeCompare(b.data||'')).slice(0,MAX).map(r=>`<tr>
+      <td style="white-space:nowrap;font-size:12px;">${r.data?formatDate(r.data):'—'}</td><td><span class="badge badge-${EMP_CLASS[r.empresa]||'nc'}">${blEsc(r.empresa||'—')}</span></td>
+      <td style="font-size:12px;">${blEsc(r.desc)}</td><td style="font-size:11px;color:var(--text-muted);">${blEsc(lzCategoria(r)?.label||'Sem categoria')}</td>
+      <td class="mono ${r.tipo==='pago'?'text-red':'text-green'}" style="text-align:right;white-space:nowrap;font-size:12px;">${brl(r.valor)}</td></tr>`).join('')}</tbody></table></div>
+      ${n>MAX?`<div style="padding:8px 14px;font-size:12px;color:var(--text-muted);border-top:1px solid var(--border);">Mostrando os ${MAX} primeiros. Os outros ${n-MAX} também serão apagados.</div>`:''}`:'<div style="padding:16px 14px;font-size:13px;color:var(--text-muted);">Nenhum lançamento com essas escolhas.</div>'}
+  </div>`;
+}
+
+function limparRealizados() {
+  if(!lzTipo || !document.getElementById('modal-limpar-realizados')) return;
+  const itens = lzSelecionados(), n = itens.length;
+  if(!n) return;
+  const rec = itens.filter(r=>r.tipo==='recebido').length;
+  if(!confirm(`Apagar ${n} lançamento(s)?\n\n${rec} receita(s) e ${n-rec} despesa(s).`)) return;
+  if(document.getElementById('lz-backup').checked) exportarBackup();
+  document.getElementById('modal-limpar-realizados').remove();
+
+  const ids = new Set(itens.map(r=>r.id));
+  const syncAnterior = _syncPendente; // gravação em andamento ainda pode conter estes lançamentos
+  STATE.realizados = STATE.realizados.filter(r=>!ids.has(r.id));
+  saveToStorage(); renderRealizados();
+
+  let exclusao = Promise.resolve();
+  if(AUTH.session) {
+    atualizarStatusConexao('syncing');
+    exclusao = syncAnterior.then(()=>sbDeleteMany('vita_realizados', [...ids])).then(conf=>{
+      atualizarStatusConexao('online');
+      if(conf<ids.size) toast(`⚠ O servidor confirmou ${conf} de ${ids.size}. Recarregue a página para conferir se algum voltou.`,'warning',10000);
+    }).catch(e=>{ console.error('Erro ao limpar no Supabase:',e); toast('⚠ Limpo na tela, mas houve falha ao remover do servidor. Os lançamentos podem voltar ao recarregar.','warning',10000); atualizarStatusConexao('offline'); });
+  }
+  pushUndo('realizado-lote', {itens, exclusao});
 }
 
 function abrirModalRealizadoManual() {
@@ -6514,7 +6674,8 @@ let _undoStack = [];
 function pushUndo(tipo, item) {
   _undoStack.push({tipo, item});
   if(_undoStack.length>10) _undoStack.shift();
-  const t = toast(`Lançamento excluído. <button class="undo-btn" onclick="desfazerExclusao()">Desfazer</button>`, 'warning', 5000);
+  const lote = item?.itens?.length;
+  const t = toast(`${lote?`${lote} lançamento(s) apagado(s).`:'Lançamento excluído.'} <button class="undo-btn" onclick="this.closest('.toast').remove();desfazerExclusao()">Desfazer</button>`, 'warning', lote?20000:5000);
 }
 
 function desfazerExclusao() {
@@ -6522,6 +6683,11 @@ function desfazerExclusao() {
   const {tipo,item} = _undoStack.pop();
   if(tipo==='pagar') { STATE.pagar.push(item); saveToStorage(); renderPagar(); }
   else if(tipo==='receber') { STATE.receber.push(item); saveToStorage(); renderReceber(); }
+  else if(tipo==='realizado-lote') {
+    // Espera a exclusão no servidor terminar, senão ela apagaria de novo o que foi restaurado
+    item.exclusao.then(()=>{ STATE.realizados.push(...item.itens); saveToStorage(); renderRealizados(); toast(`${item.itens.length} lançamento(s) restaurado(s)!`,'success'); });
+    return;
+  }
   else if(tipo==='realizado') { STATE.realizados.push(item); saveToStorage(); renderRealizados(); }
   toast('Lançamento restaurado!','success');
 }
